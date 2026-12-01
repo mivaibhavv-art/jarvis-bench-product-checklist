@@ -13,8 +13,8 @@ export function Logo() {
         <CheckSquare size={17} strokeWidth={2.2} />
       </span>
       <span className="leading-tight">
-        <span className="block text-[14px] font-semibold tracking-tight text-ink">S2S Product</span>
-        <span className="block text-[12px] text-zinc-500">Checklist</span>
+        <span className="block text-[14px] font-semibold tracking-tight text-ink">Jarvis Bench</span>
+        <span className="block text-[12px] text-zinc-500">Product Checklist</span>
       </span>
     </a>
   )
@@ -29,7 +29,7 @@ function useBackup() {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `s2s-checklist-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `jarvis-bench-checklist-backup-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
     URL.revokeObjectURL(a.href)
     ui.toast('Backup downloaded')
@@ -89,6 +89,24 @@ function NavLink({ href, active, icon: I, children, count }: { href: string; act
 const Heading = ({ children }: { children: string }) => (
   <div className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">{children}</div>
 )
+
+function SyncBadge() {
+  const { sync } = useStore()
+  const map = {
+    local: ['bg-zinc-400', 'Saved in this browser'],
+    loading: ['bg-amber-400 animate-pulse', 'Connecting…'],
+    synced: ['bg-emerald-500', 'Live · shared with your team'],
+    saving: ['bg-brand-500 animate-pulse', 'Saving…'],
+    error: ['bg-red-500', 'Offline · changes not saved'],
+  } as const
+  const [dot, label] = map[sync]
+  return (
+    <div className="mb-1.5 flex items-center gap-2 px-1 text-[11px] text-zinc-500">
+      <span className={cn('h-1.5 w-1.5 rounded-full', dot)} />
+      {label}
+    </div>
+  )
+}
 
 export function Sidebar({ route }: { route: string[] }) {
   const { state } = useStore()
@@ -161,7 +179,7 @@ export function Sidebar({ route }: { route: string[] }) {
       </div>
 
       <div className="border-t border-black/[0.05] p-3">
-        <div className="mb-1 px-1 text-[11px] text-zinc-400">Data is stored in this browser</div>
+        <SyncBadge />
         <div className="flex gap-1">
           <Button variant="ghost" size="sm" className="flex-1" onClick={backup.exportData}>
             <Download size={14} /> Backup
@@ -188,7 +206,7 @@ export function MobileBar({ route }: { route: string[] }) {
           <Plus size={15} /> New
         </Button>
       </div>
-      <div className="flex gap-1 px-3 pb-2">
+      <div className="flex items-center gap-1 px-3 pb-2">
         {[
           { href: '#/', label: 'Projects', on: !r0 || r0 === 'p' },
           { href: '#/workflows', label: 'Workflows', on: r0 === 'workflows' || r0 === 'w' },
@@ -201,6 +219,9 @@ export function MobileBar({ route }: { route: string[] }) {
             {t.label}
           </a>
         ))}
+        <div className="ml-auto [&>div]:mb-0">
+          <SyncBadge />
+        </div>
       </div>
     </header>
   )
