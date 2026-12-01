@@ -89,7 +89,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="animate-enter flex items-center gap-2 rounded-lg bg-zinc-900 px-3.5 py-2 text-[13px] text-white shadow-lg"
+            className="animate-enter flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[13px] text-white shadow-[0_12px_30px_-10px_rgba(11,11,15,0.6)]"
           >
             <CheckCircle2 size={15} className="text-emerald-400" />
             {t.msg}
@@ -204,17 +204,17 @@ function ProjectModal({
                       nameRef.current?.focus()
                     }}
                     className={cn(
-                      'relative flex items-center gap-2.5 rounded-lg border py-3 pl-3 pr-7 text-left transition-colors',
-                      on ? 'border-zinc-900 bg-zinc-50 ring-1 ring-zinc-900' : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50',
+                      'relative flex items-center gap-2.5 rounded-2xl border py-3 pl-3 pr-7 text-left transition-all',
+                      on ? 'border-brand-400 bg-white shadow-glass ring-4 ring-brand-500/10' : 'border-white bg-white/60 hover:bg-white',
                     )}
                   >
                     <IconChip accent={w.accent} icon={w.icon} size="sm" />
                     <div>
-                      <div className="text-[13px] font-medium text-zinc-900">{w.name}</div>
+                      <div className="text-[13px] font-medium text-ink">{w.name}</div>
                       <div className="text-xs text-zinc-500">{n} steps</div>
                     </div>
                     {on && (
-                      <span className="absolute right-2 top-2 grid h-4 w-4 place-items-center rounded-full bg-zinc-900 text-white">
+                      <span className="absolute right-2 top-2 grid h-4 w-4 place-items-center rounded-full bg-brand-500 text-white">
                         <Check size={10} strokeWidth={3} />
                       </span>
                     )}

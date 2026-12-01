@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { CheckSquare, Download, FolderKanban, ListTree, Plus, Upload } from 'lucide-react'
-import { ACCENTS, Button } from './ui'
+import { ACCENTS, Button, ProgressRing } from './ui'
 import { useUI } from './overlays'
 import { useStore, stats, status } from '../lib/store'
 import { cn } from '../lib/utils'
@@ -9,10 +9,13 @@ import type { State } from '../types'
 export function Logo() {
   return (
     <a href="#/" className="flex items-center gap-2.5">
-      <span className="grid h-7 w-7 place-items-center rounded-md bg-zinc-900 text-white">
-        <CheckSquare size={15} strokeWidth={2.2} />
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-700 text-white shadow-brand ring-1 ring-inset ring-white/25">
+        <CheckSquare size={17} strokeWidth={2.2} />
       </span>
-      <span className="text-[14px] font-semibold tracking-tight text-zinc-900">S2S Product Checklist</span>
+      <span className="leading-tight">
+        <span className="block text-[14px] font-semibold tracking-tight text-ink">S2S Product</span>
+        <span className="block text-[12px] text-zinc-500">Checklist</span>
+      </span>
     </a>
   )
 }
@@ -72,11 +75,11 @@ function NavLink({ href, active, icon: I, children, count }: { href: string; act
     <a
       href={href}
       className={cn(
-        'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors',
-        active ? 'bg-zinc-200/70 text-zinc-900' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900',
+        'flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-all',
+        active ? 'bg-white text-ink shadow-glass' : 'text-zinc-600 hover:bg-white/60 hover:text-ink',
       )}
     >
-      <I size={15} className={active ? 'text-zinc-900' : 'text-zinc-400'} />
+      <I size={16} className={active ? 'text-brand-500' : 'text-zinc-400'} />
       <span className="flex-1">{children}</span>
       {count !== undefined && <span className="text-xs tabular-nums text-zinc-400">{count}</span>}
     </a>
@@ -84,7 +87,7 @@ function NavLink({ href, active, icon: I, children, count }: { href: string; act
 }
 
 const Heading = ({ children }: { children: string }) => (
-  <div className="mb-1 px-2.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">{children}</div>
+  <div className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">{children}</div>
 )
 
 export function Sidebar({ route }: { route: string[] }) {
@@ -98,12 +101,13 @@ export function Sidebar({ route }: { route: string[] }) {
     .slice(0, 8)
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-zinc-200 bg-zinc-50 lg:flex">
-      <div className="flex h-14 items-center px-4">
+    <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 p-3 lg:block">
+     <div className="glass flex h-full flex-col rounded-[22px]">
+      <div className="flex h-16 items-center px-4 pt-1">
         <Logo />
       </div>
       <div className="px-3">
-        <Button variant="primary" size="sm" className="w-full" onClick={() => ui.newProject()}>
+        <Button variant="primary" className="w-full" onClick={() => ui.newProject()}>
           <Plus size={15} /> New project
         </Button>
       </div>
@@ -125,11 +129,11 @@ export function Sidebar({ route }: { route: string[] }) {
               key={w.id}
               href={`#/w/${w.id}`}
               className={cn(
-                'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] transition-colors',
-                r0 === 'w' && r1 === w.id ? 'bg-zinc-200/70 text-zinc-900' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900',
+                'flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-[13px] transition-all',
+                r0 === 'w' && r1 === w.id ? 'bg-white text-ink shadow-glass' : 'text-zinc-600 hover:bg-white/60 hover:text-ink',
               )}
             >
-              <span className={cn('h-2 w-2 shrink-0 rounded-sm', ACCENTS[w.accent].dot)} />
+              <span className={cn('h-2 w-2 shrink-0 rounded-full', ACCENTS[w.accent].dot)} />
               <span className="truncate">{w.name}</span>
             </a>
           ))}
@@ -143,10 +147,11 @@ export function Sidebar({ route }: { route: string[] }) {
                 key={p.id}
                 href={`#/p/${p.id}`}
                 className={cn(
-                  'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] transition-colors',
-                  r0 === 'p' && r1 === p.id ? 'bg-zinc-200/70 text-zinc-900' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900',
+                  'flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-[13px] transition-all',
+                  r0 === 'p' && r1 === p.id ? 'bg-white text-ink shadow-glass' : 'text-zinc-600 hover:bg-white/60 hover:text-ink',
                 )}
               >
+                <ProgressRing pct={stats(p).pct} size={16} stroke={2.5} color={ACCENTS[p.accent].stroke} />
                 <span className="flex-1 truncate">{p.name}</span>
                 <span className="text-[11px] tabular-nums text-zinc-400">{stats(p).pct}%</span>
               </a>
@@ -155,7 +160,7 @@ export function Sidebar({ route }: { route: string[] }) {
         )}
       </div>
 
-      <div className="border-t border-zinc-200 p-3">
+      <div className="border-t border-black/[0.05] p-3">
         <div className="mb-1 px-1 text-[11px] text-zinc-400">Data is stored in this browser</div>
         <div className="flex gap-1">
           <Button variant="ghost" size="sm" className="flex-1" onClick={backup.exportData}>
@@ -167,6 +172,7 @@ export function Sidebar({ route }: { route: string[] }) {
         </div>
         {backup.input}
       </div>
+     </div>
     </aside>
   )
 }
@@ -175,7 +181,7 @@ export function MobileBar({ route }: { route: string[] }) {
   const ui = useUI()
   const [r0] = route
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur lg:hidden">
+    <header className="sticky top-0 z-30 border-b border-white/80 bg-cream-50/75 backdrop-blur-xl lg:hidden">
       <div className="flex h-14 items-center justify-between px-4">
         <Logo />
         <Button variant="primary" size="sm" onClick={() => ui.newProject()}>
@@ -190,7 +196,7 @@ export function MobileBar({ route }: { route: string[] }) {
           <a
             key={t.href}
             href={t.href}
-            className={cn('rounded-md px-3 py-1.5 text-[13px] font-medium', t.on ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-500')}
+            className={cn('rounded-full px-3.5 py-1.5 text-[13px] font-medium', t.on ? 'bg-white text-ink shadow-glass' : 'text-zinc-500')}
           >
             {t.label}
           </a>

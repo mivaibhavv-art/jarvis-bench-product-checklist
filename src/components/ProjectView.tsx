@@ -16,7 +16,7 @@ import {
   StickyNote,
   Trash2,
 } from 'lucide-react'
-import { ACCENTS, Button, IconButton, IconChip, Menu, ProgressBar } from './ui'
+import { ACCENTS, Button, IconButton, IconChip, Menu, ProgressBar, ProgressRing } from './ui'
 import { StepModal, useUI } from './overlays'
 import { AddInline } from './AddInline'
 import { Seg, StatusBadge } from './Dashboard'
@@ -110,88 +110,104 @@ export function ProjectView({ id }: { id: string }) {
   const started = p.startDate ? daysUntil(p.startDate) : 0
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8 lg:py-10">
       <nav className="flex items-center gap-1.5 text-[13px] text-zinc-500">
-        <a href="#/" className="hover:text-zinc-900">
+        <a href="#/" className="hover:text-ink">
           Projects
         </a>
         <ChevronRight size={13} className="text-zinc-300" />
-        <span className="truncate text-zinc-900">{p.name}</span>
+        <span className="truncate text-ink">{p.name}</span>
       </nav>
 
-      <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          <IconChip accent={p.accent} icon={p.icon} size="lg" />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight text-zinc-900">{p.name}</h1>
-              <StatusBadge p={p} />
+      <section className="glass-strong animate-enter relative mt-5 overflow-hidden rounded-[28px]">
+        <div className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-brand-400/20 blur-3xl" />
+        <div className="relative flex flex-col gap-5 p-6 sm:flex-row sm:items-start sm:justify-between sm:p-8">
+          <div className="flex min-w-0 items-start gap-4">
+            <IconChip accent={p.accent} icon={p.icon} size="lg" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={cn('text-[13px] font-medium', ACCENTS[p.accent].text)}>{p.workflowName}</span>
+                <StatusBadge p={p} />
+              </div>
+              <h1 className="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">{p.name}</h1>
+              {p.description && <p className="mt-2 max-w-2xl whitespace-pre-wrap text-[15px] leading-relaxed text-zinc-500">{p.description}</p>}
             </div>
-            <p className="mt-0.5 text-sm text-zinc-500">{p.workflowName} workflow</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button size="sm" onClick={() => ui.editProject(p)}>
+              <Pencil size={13} /> Edit details
+            </Button>
+            <Menu
+              trigger={() => (
+                <Button size="sm" aria-label="More actions" className="w-8 px-0">
+                  <MoreHorizontal size={15} />
+                </Button>
+              )}
+              items={[
+                { label: 'Duplicate project', icon: Copy, onClick: duplicate },
+                { label: 'Reset all checks', icon: RotateCcw, onClick: resetAll },
+                p.archived
+                  ? { label: 'Unarchive', icon: ArchiveRestore, onClick: () => m((pr) => ((pr.archived = false), log(pr, 'archived', 'Project unarchived'))) }
+                  : {
+                      label: 'Archive',
+                      icon: Archive,
+                      onClick: () => {
+                        m((pr) => ((pr.archived = true), log(pr, 'archived', 'Project archived')))
+                        ui.toast('Project archived')
+                      },
+                    },
+                { label: 'Delete project', icon: Trash2, onClick: remove, danger: true },
+              ]}
+            />
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button size="sm" onClick={() => ui.editProject(p)}>
-            <Pencil size={13} /> Edit details
-          </Button>
-          <Menu
-            trigger={() => (
-              <Button size="sm" aria-label="More actions" className="w-8 px-0">
-                <MoreHorizontal size={15} />
-              </Button>
-            )}
-            items={[
-              { label: 'Duplicate project', icon: Copy, onClick: duplicate },
-              { label: 'Reset all checks', icon: RotateCcw, onClick: resetAll },
-              p.archived
-                ? { label: 'Unarchive', icon: ArchiveRestore, onClick: () => m((pr) => ((pr.archived = false), log(pr, 'archived', 'Project unarchived'))) }
-                : {
-                    label: 'Archive',
-                    icon: Archive,
-                    onClick: () => {
-                      m((pr) => ((pr.archived = true), log(pr, 'archived', 'Project archived')))
-                      ui.toast('Project archived')
-                    },
-                  },
-              { label: 'Delete project', icon: Trash2, onClick: remove, danger: true },
-            ]}
-          />
+
+        <div className="relative grid gap-6 border-t border-black/[0.05] px-6 py-6 sm:px-8 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-10">
+          <div className="flex items-center gap-5">
+            <ProgressRing pct={st.pct} size={104} stroke={9} color={ACCENTS[p.accent].stroke}>
+              <div className="text-center leading-none">
+                <div className="text-2xl font-semibold tabular-nums tracking-tight text-ink">{st.pct}%</div>
+                <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.12em] text-zinc-400">done</div>
+              </div>
+            </ProgressRing>
+            <div>
+              <div className="text-3xl font-semibold tabular-nums tracking-tight text-ink">
+                {st.done}
+                <span className="text-zinc-300"> / {st.total}</span>
+              </div>
+              <div className="text-sm text-zinc-500">steps checked</div>
+            </div>
+          </div>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Meta label="Owner" value={p.owner || '—'} />
+            <Meta label="Start date" value={fmtDate(p.startDate)} sub={!p.completedAt && started > 0 ? `Starts in ${started} days` : !p.completedAt && p.startDate ? `Day ${1 - started}` : undefined} />
+            <Meta
+              label="Target date"
+              value={fmtDate(p.dueDate)}
+              sub={due !== undefined && !p.completedAt ? (due >= 0 ? `${due} days left` : `${-due} days overdue`) : undefined}
+              warn={due !== undefined && due < 0 && !p.completedAt}
+            />
+            <Meta
+              label={p.completedAt ? 'Completed' : 'Created'}
+              value={fmtDateTime(p.completedAt ?? p.createdAt)}
+              sub={p.completedAt ? `Took ${durationLabel(p.createdAt, p.completedAt)}` : undefined}
+            />
+          </dl>
         </div>
-      </header>
 
-      {p.description && <p className="mt-4 max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-zinc-600">{p.description}</p>}
-
-      {/* summary */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white">
-        <dl className="grid grid-cols-2 divide-zinc-200 sm:grid-cols-5 sm:divide-x">
-          <Meta label="Progress" value={`${st.pct}%`} sub={`${st.done} of ${st.total} steps`} />
-          <Meta label="Owner" value={p.owner || '—'} />
-          <Meta label="Start date" value={fmtDate(p.startDate)} sub={!p.completedAt && started > 0 ? `Starts in ${started} days` : !p.completedAt && p.startDate ? `Day ${1 - started}` : undefined} />
-          <Meta
-            label="Target date"
-            value={fmtDate(p.dueDate)}
-            sub={due !== undefined && !p.completedAt ? (due >= 0 ? `${due} days left` : `${-due} days overdue`) : undefined}
-            warn={due !== undefined && due < 0 && !p.completedAt}
-          />
-          <Meta
-            label={p.completedAt ? 'Completed' : 'Created'}
-            value={fmtDateTime(p.completedAt ?? p.createdAt)}
-            sub={p.completedAt ? `Took ${durationLabel(p.createdAt, p.completedAt)}` : undefined}
-          />
-        </dl>
-        <div className="grid gap-x-6 gap-y-3 border-t border-zinc-200 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="relative grid gap-x-6 gap-y-3 border-t border-black/[0.05] px-6 py-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
           {p.sections.map((sec) => {
             const d = sec.steps.filter((x) => x.done).length
             const t = sec.steps.length
             return (
               <div key={sec.id}>
                 <div className="mb-1.5 flex justify-between gap-2 text-xs">
-                  <span className="truncate text-zinc-600">{sec.title}</span>
+                  <span className="truncate font-medium text-zinc-600">{sec.title}</span>
                   <span className="tabular-nums text-zinc-400">
                     {d}/{t}
                   </span>
                 </div>
-                <ProgressBar pct={t ? (d / t) * 100 : 0} accent={p.accent} className="h-1" />
+                <ProgressBar pct={t ? (d / t) * 100 : 0} accent={p.accent} />
               </div>
             )
           })}
@@ -210,7 +226,7 @@ export function ProjectView({ id }: { id: string }) {
         />
         {tab === 'checklist' && (
           <label className="flex cursor-pointer select-none items-center gap-2 text-[13px] text-zinc-600">
-            <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} className="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900" />
+            <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} className="h-3.5 w-3.5 rounded accent-brand-500" />
             Hide completed steps
           </label>
         )}
@@ -224,7 +240,7 @@ export function ProjectView({ id }: { id: string }) {
           <AddInline
             label="Add section"
             placeholder="Section name"
-            className="border border-dashed border-zinc-300"
+            className="rounded-2xl border border-dashed border-black/15 py-3 hover:bg-white/60"
             onAdd={(title) =>
               m((pr) => {
                 pr.sections.push({ id: uid(), title, steps: [] })
@@ -242,9 +258,9 @@ export function ProjectView({ id }: { id: string }) {
 
 function Meta({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
   return (
-    <div className="min-w-0 px-5 py-4">
-      <dt className="text-xs font-medium text-zinc-500">{label}</dt>
-      <dd className="mt-1 truncate text-sm font-semibold text-zinc-900">{value}</dd>
+    <div className="min-w-0 rounded-2xl border border-white bg-white/60 px-4 py-3">
+      <dt className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">{label}</dt>
+      <dd className="mt-1 truncate text-sm font-semibold text-ink">{value}</dd>
       {sub && <dd className={cn('mt-0.5 text-xs', warn ? 'font-medium text-red-600' : 'text-zinc-500')}>{sub}</dd>}
     </div>
   )
@@ -276,11 +292,13 @@ function SectionCard({ p, sec, index, m, hideDone }: { p: Project; sec: ProjectS
     })
 
   return (
-    <section className="rounded-lg border border-zinc-200 bg-white">
-      <header className={cn('flex items-center gap-2 px-4 py-2.5', !collapsed && 'border-b border-zinc-100')}>
+    <section className="glass animate-enter rounded-3xl">
+      <header className={cn('flex items-center gap-2 px-5 py-3.5', !collapsed && 'border-b border-black/[0.05]')}>
         <button onClick={() => setCollapsed((c) => !c)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
           <ChevronDown size={15} className={cn('shrink-0 text-zinc-400 transition-transform', collapsed && '-rotate-90')} />
-          <span className="text-xs font-medium tabular-nums text-zinc-400">{String(index + 1).padStart(2, '0')}</span>
+          <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums', complete ? 'bg-emerald-500 text-white' : 'bg-white text-zinc-500 shadow-sm ring-1 ring-black/[0.05]')}>
+            {complete ? <Check size={13} strokeWidth={3} /> : index + 1}
+          </span>
           {renaming ? (
             <input
               autoFocus
@@ -297,13 +315,13 @@ function SectionCard({ p, sec, index, m, hideDone }: { p: Project; sec: ProjectS
                 if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
                 if (e.key === 'Escape') (setTitle(sec.title), setRenaming(false))
               }}
-              className="h-7 flex-1 rounded border border-zinc-300 px-2 text-sm font-semibold text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
+              className="h-8 flex-1 rounded-lg border border-brand-300 bg-white px-2 text-[15px] font-semibold text-ink focus:outline-none focus:ring-4 focus:ring-brand-500/15"
             />
           ) : (
-            <h2 className="truncate text-sm font-semibold text-zinc-900">{sec.title}</h2>
+            <h2 className="truncate text-[15px] font-semibold tracking-tight text-ink">{sec.title}</h2>
           )}
         </button>
-        <span className={cn('shrink-0 text-xs tabular-nums', complete ? 'font-medium text-emerald-600' : 'text-zinc-400')}>
+        <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums', complete ? 'bg-emerald-50 font-medium text-emerald-700' : 'bg-white/70 text-zinc-500')}>
           {complete ? 'Complete' : `${d}/${sec.steps.length}`}
         </span>
         <Menu
@@ -352,8 +370,8 @@ function SectionCard({ p, sec, index, m, hideDone }: { p: Project; sec: ProjectS
       </header>
 
       {!collapsed && (
-        <div className="p-1.5">
-          <div className="divide-y divide-zinc-100">
+        <div className="p-2">
+          <div className="space-y-0.5">
             {visible.map((step, i) => (
               <StepRow
                 key={step.id}
@@ -397,7 +415,7 @@ function SectionCard({ p, sec, index, m, hideDone }: { p: Project; sec: ProjectS
               />
             ))}
           </div>
-          {hideDone && visible.length === 0 && sec.steps.length > 0 && <div className="px-3 py-2.5 text-[13px] text-zinc-500">All steps in this section are complete.</div>}
+          {hideDone && visible.length === 0 && sec.steps.length > 0 && <div className="px-3 py-3 text-[13px] text-emerald-700">All steps in this section are complete.</div>}
           <AddInline
             label="Add step"
             placeholder="Step description"
@@ -439,32 +457,32 @@ function StepRow({
   const [editing, setEditing] = useState(false)
   const overdue = !step.done && step.dueDate && daysUntil(step.dueDate) < 0
   return (
-    <div className="group flex items-start gap-3 rounded-md px-2.5 py-2.5 transition-colors hover:bg-zinc-50">
+    <div className={cn('group flex items-start gap-3.5 rounded-2xl px-3 py-3 transition-all', step.done ? 'hover:bg-white/50' : 'hover:bg-white/80 hover:shadow-sm')}>
       <button
         onClick={onToggle}
         aria-label={step.done ? 'Uncheck step' : 'Check step'}
         className={cn(
-          'mt-px grid h-[18px] w-[18px] shrink-0 place-items-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20',
-          step.done ? cn('border-transparent text-white', ACCENTS[accent].solid) : 'border-zinc-300 bg-white hover:border-zinc-500',
+          'mt-px grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-500/20',
+          step.done ? cn('border-transparent text-white shadow-brand', ACCENTS[accent].solid) : 'border-black/15 bg-white shadow-sm hover:border-brand-400',
         )}
       >
-        {step.done && <Check size={12} strokeWidth={3} />}
+        {step.done && <Check size={13} strokeWidth={3} className="animate-pop" />}
       </button>
 
       <div className="min-w-0 flex-1 cursor-pointer" onClick={onToggle}>
-        <div className={cn('text-sm leading-5', step.done ? 'text-zinc-400 line-through decoration-zinc-300' : 'text-zinc-900')}>{step.title}</div>
+        <div className={cn('text-[14.5px] leading-5', step.done ? 'text-zinc-400 line-through decoration-zinc-300' : 'font-medium text-ink')}>{step.title}</div>
         {step.description && <div className={cn('mt-0.5 text-[13px] leading-5', step.done ? 'text-zinc-400' : 'text-zinc-500')}>{step.description}</div>}
         {(step.doneAt || (step.dueDate && !step.done) || step.note) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             {step.doneAt && (
-              <span className="tabular-nums text-zinc-500" title={new Date(step.doneAt).toString()}>
-                Completed {fmtDateTime(step.doneAt)}
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 font-medium tabular-nums text-brand-700" title={new Date(step.doneAt).toString()}>
+                <Check size={11} strokeWidth={3} /> {fmtDateTime(step.doneAt)}
               </span>
             )}
-            {step.dueDate && !step.done && <span className={overdue ? 'font-medium text-red-600' : 'text-zinc-500'}>Due {fmtDate(step.dueDate)}</span>}
+            {step.dueDate && !step.done && <span className={cn('rounded-full px-2 py-0.5', overdue ? 'bg-red-50 font-medium text-red-600' : 'bg-white/80 text-zinc-600')}>Due {fmtDate(step.dueDate)}</span>}
             {step.note && (
-              <span className="inline-flex max-w-full items-start gap-1 text-zinc-600">
-                <StickyNote size={12} className="mt-0.5 shrink-0 text-zinc-400" />
+              <span className="inline-flex max-w-full items-start gap-1 rounded-lg bg-amber-50/90 px-2 py-0.5 text-amber-800">
+                <StickyNote size={12} className="mt-0.5 shrink-0 text-amber-500" />
                 <span className="whitespace-pre-wrap">{step.note}</span>
               </span>
             )}
@@ -506,8 +524,8 @@ function StepRow({
 /* ---------- activity ---------- */
 
 const DOT: Record<Activity['type'], string> = {
-  created: 'bg-zinc-900',
-  checked: 'bg-emerald-500',
+  created: 'bg-ink',
+  checked: 'bg-brand-500',
   unchecked: 'bg-zinc-400',
   added: 'bg-sky-500',
   edited: 'bg-amber-500',
@@ -526,18 +544,18 @@ function ActivityLog({ items }: { items: Activity[] }) {
     else groups.push({ day, items: [it] })
   }
   return (
-    <div className="mt-4 overflow-hidden rounded-lg border border-zinc-200 bg-white">
+    <div className="glass animate-enter mt-4 overflow-hidden rounded-3xl">
       {groups.map((g) => (
         <div key={g.day}>
-          <div className="border-b border-zinc-100 bg-zinc-50 px-4 py-2 text-xs font-medium text-zinc-500">{g.day}</div>
-          <ol className="divide-y divide-zinc-100">
+          <div className="border-b border-black/[0.05] bg-white/50 px-5 py-2.5 text-xs font-semibold text-zinc-500">{g.day}</div>
+          <ol className="relative px-5 py-2 before:absolute before:bottom-4 before:left-[113px] before:top-4 before:w-px before:bg-black/[0.07]">
             {g.items.map((it) => (
-              <li key={it.id} className="flex items-start gap-3 px-4 py-2.5">
+              <li key={it.id} className="relative flex items-start gap-3 py-2">
                 <span className="w-[76px] shrink-0 pt-px text-xs tabular-nums text-zinc-500">
                   {new Date(it.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                 </span>
-                <span className={cn('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', DOT[it.type] ?? 'bg-zinc-400')} />
-                <span className="min-w-0 flex-1 text-sm text-zinc-800">{it.text}</span>
+                <span className={cn('relative z-10 mt-1 h-2.5 w-2.5 shrink-0 rounded-full ring-4 ring-white', DOT[it.type] ?? 'bg-zinc-400')} />
+                <span className="min-w-0 flex-1 text-sm text-ink">{it.text}</span>
                 <span className="hidden shrink-0 text-xs text-zinc-400 sm:block">{relTime(it.at)}</span>
               </li>
             ))}

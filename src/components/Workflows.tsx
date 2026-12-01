@@ -17,9 +17,11 @@ export function WorkflowsView() {
   const [creating, setCreating] = useState(false)
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 lg:py-12">
       <PageHeader
-        title="Workflows"
+        eyebrow="Templates"
+        title="Workflows,"
+        accent="your playbooks."
         description="Master checklists. New projects copy the current version; existing projects keep their own copy."
         actions={
           <Button onClick={() => setCreating(true)}>
@@ -28,7 +30,7 @@ export function WorkflowsView() {
         }
       />
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-9 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {state.workflows.map((w) => {
           const n = w.sections.reduce((a, s) => a + s.steps.length, 0)
           const used = state.projects.filter((p) => p.workflowId === w.id).length
@@ -36,34 +38,34 @@ export function WorkflowsView() {
             <a
               key={w.id}
               href={`#/w/${w.id}`}
-              className="flex flex-col rounded-lg border border-zinc-200 bg-white p-5 shadow-sm transition-colors hover:border-zinc-300 hover:bg-zinc-50/50"
+              className="glass animate-enter group flex flex-col rounded-3xl p-6 transition-all duration-300 hover:-translate-y-1 hover:bg-white/80 hover:shadow-lift"
             >
               <div className="flex items-center gap-3">
-                <IconChip accent={w.accent} icon={w.icon} />
+                <IconChip accent={w.accent} icon={w.icon} size="lg" />
                 <div className="min-w-0">
-                  <h3 className="truncate text-sm font-semibold text-zinc-900">{w.name}</h3>
+                  <h3 className="truncate text-[17px] font-semibold tracking-tight text-ink">{w.name}</h3>
                   <div className="text-xs text-zinc-500">
                     {w.sections.length} phases · {n} steps
                   </div>
                 </div>
               </div>
               <p className="mt-3 line-clamp-2 min-h-[40px] text-[13px] leading-5 text-zinc-500">{w.description}</p>
-              <ol className="mt-4 space-y-1.5 border-t border-zinc-100 pt-4">
+              <ol className="mt-4 space-y-2 border-t border-black/[0.05] pt-4">
                 {w.sections.map((s, i) => (
                   <li key={s.id} className="flex items-center justify-between gap-2 text-[13px]">
-                    <span className="flex min-w-0 items-center gap-2 text-zinc-700">
-                      <span className="w-4 text-xs tabular-nums text-zinc-400">{i + 1}</span>
+                    <span className="flex min-w-0 items-center gap-2.5 text-zinc-700">
+                      <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[10px] font-semibold tabular-nums text-zinc-500 shadow-sm">{i + 1}</span>
                       <span className="truncate">{s.title}</span>
                     </span>
-                    <span className="text-xs tabular-nums text-zinc-400">{s.steps.length}</span>
+                    <span className="rounded-full bg-white/70 px-2 text-xs tabular-nums text-zinc-500">{s.steps.length}</span>
                   </li>
                 ))}
               </ol>
-              <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 text-xs text-zinc-500">
+              <div className="mt-5 flex items-center justify-between border-t border-black/[0.05] pt-3.5 text-xs text-zinc-500">
                 <span>
                   Used in {used} project{used === 1 ? '' : 's'}
                 </span>
-                <span className="font-medium text-zinc-700">Edit →</span>
+                <span className="font-medium text-brand-600 transition-transform group-hover:translate-x-0.5">Edit →</span>
               </div>
             </a>
           )
@@ -153,25 +155,26 @@ export function WorkflowEditor({ id }: { id: string }) {
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-8 lg:py-10">
       <nav className="flex items-center gap-1.5 text-[13px] text-zinc-500">
-        <a href="#/workflows" className="hover:text-zinc-900">
+        <a href="#/workflows" className="hover:text-ink">
           Workflows
         </a>
         <ChevronRight size={13} className="text-zinc-300" />
-        <span className="truncate text-zinc-900">{w.name}</span>
+        <span className="truncate text-ink">{w.name}</span>
       </nav>
 
-      <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
+      <header className="glass-strong animate-enter relative mt-5 flex flex-col gap-5 overflow-hidden rounded-[28px] p-6 sm:flex-row sm:items-start sm:justify-between sm:p-8">
+        <div className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-brand-400/20 blur-3xl" />
+        <div className="relative flex min-w-0 items-start gap-4">
           <IconChip accent={w.accent} icon={w.icon} size="lg" />
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight text-zinc-900">{w.name}</h1>
+            <h1 className="text-3xl font-semibold tracking-[-0.03em] text-ink">{w.name}</h1>
             {w.description && <p className="mt-0.5 max-w-xl text-sm text-zinc-500">{w.description}</p>}
             <div className="mt-1.5 text-xs text-zinc-400">
               {w.sections.length} phases · {n} steps · used in {used} project{used === 1 ? '' : 's'} · last edited {relTime(w.updatedAt)}
             </div>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="relative flex shrink-0 items-center gap-2">
           <Button variant="primary" size="sm" onClick={() => ui.newProject(w.id)}>
             <Plus size={14} /> New project from this
           </Button>
@@ -190,8 +193,8 @@ export function WorkflowEditor({ id }: { id: string }) {
         </div>
       </header>
 
-      <div className="mt-5 flex items-start gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[13px] text-zinc-600">
-        <Info size={14} className="mt-0.5 shrink-0 text-zinc-400" />
+      <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-brand-100 bg-brand-50/70 px-4 py-3 text-[13px] text-brand-800 backdrop-blur">
+        <Info size={15} className="mt-0.5 shrink-0 text-brand-500" />
         Changes apply to projects created after this point. Existing projects keep their own copy, which can be edited inside the project.
       </div>
 
@@ -202,7 +205,7 @@ export function WorkflowEditor({ id }: { id: string }) {
         <AddInline
           label="Add phase"
           placeholder="Phase name"
-          className="border border-dashed border-zinc-300"
+          className="rounded-2xl border border-dashed border-black/15 py-3 hover:bg-white/60"
           onAdd={(title) => m((x) => x.sections.push({ id: uid(), title, steps: [] }))}
         />
       </div>
@@ -260,10 +263,9 @@ function TemplateSection({
   const editing = sec.steps.find((s) => s.id === editStep)
 
   return (
-    <section className="rounded-lg border border-zinc-200 bg-white">
-      <header className="flex items-center gap-2.5 border-b border-zinc-100 px-4 py-2.5">
-        <span className={cn('h-2 w-2 shrink-0 rounded-sm', ACCENTS[accent].dot)} />
-        <span className="text-xs font-medium tabular-nums text-zinc-400">{String(index + 1).padStart(2, '0')}</span>
+    <section className="glass animate-enter rounded-3xl">
+      <header className="flex items-center gap-2.5 border-b border-black/[0.05] px-5 py-3.5">
+        <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums text-white', ACCENTS[accent].solid)}>{index + 1}</span>
         {renaming ? (
           <input
             autoFocus
@@ -279,11 +281,11 @@ function TemplateSection({
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
               if (e.key === 'Escape') (setTitle(sec.title), setRenaming(false))
             }}
-            className="h-7 flex-1 rounded border border-zinc-300 px-2 text-sm font-semibold text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
+            className="h-8 flex-1 rounded-lg border border-brand-300 bg-white px-2 text-[15px] font-semibold text-ink focus:outline-none focus:ring-4 focus:ring-brand-500/15"
           />
         ) : (
           <button onClick={() => setRenaming(true)} className="group/t flex min-w-0 flex-1 items-center gap-2 text-left">
-            <h2 className="truncate text-sm font-semibold text-zinc-900">{sec.title}</h2>
+            <h2 className="truncate text-[15px] font-semibold tracking-tight text-ink">{sec.title}</h2>
             <Pencil size={12} className="shrink-0 text-zinc-400 opacity-0 transition group-hover/t:opacity-100" />
           </button>
         )}
@@ -318,12 +320,12 @@ function TemplateSection({
         />
       </header>
 
-      <div className="p-1.5">
+      <div className="p-2">
         {sec.steps.map((st, i) => (
-          <div key={st.id} className="group flex items-start gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-zinc-50">
+          <div key={st.id} className="group flex items-start gap-3 rounded-2xl px-3 py-2.5 transition-all hover:bg-white/80 hover:shadow-sm">
             <span className="mt-0.5 w-5 shrink-0 text-right text-xs tabular-nums text-zinc-400">{i + 1}.</span>
             <button className="min-w-0 flex-1 text-left" onClick={() => setEditStep(st.id)}>
-              <div className="text-sm leading-5 text-zinc-900">{st.title}</div>
+              <div className="text-[14.5px] font-medium leading-5 text-ink">{st.title}</div>
               {st.description && <div className="mt-0.5 text-[13px] leading-5 text-zinc-500">{st.description}</div>}
             </button>
             <div className="flex shrink-0 items-center opacity-100 transition sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
@@ -438,7 +440,7 @@ function WorkflowMetaModal({
                   key={a}
                   aria-label={a}
                   onClick={() => setAccent(a)}
-                  className={cn('h-7 w-7 rounded-md transition', ACCENTS[a].solid, accent === a ? 'ring-2 ring-zinc-900 ring-offset-2' : 'opacity-70 hover:opacity-100')}
+                  className={cn('h-8 w-8 rounded-full transition', ACCENTS[a].solid, accent === a ? 'ring-2 ring-ink ring-offset-2 ring-offset-cream-50' : 'opacity-60 hover:opacity-100')}
                 />
               ))}
             </div>
@@ -454,7 +456,7 @@ function WorkflowMetaModal({
                     key={k}
                     aria-label={k}
                     onClick={() => setIcon(k)}
-                    className={cn('grid h-7 w-7 place-items-center rounded-md border transition-colors', icon === k ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 bg-white text-zinc-500 hover:text-zinc-900')}
+                    className={cn('grid h-8 w-8 place-items-center rounded-full border transition-colors', icon === k ? 'border-ink bg-ink text-white' : 'border-white bg-white/80 text-zinc-500 shadow-sm hover:text-ink')}
                   >
                     <I size={15} />
                   </button>

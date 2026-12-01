@@ -1,59 +1,91 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ChevronRight, Plus, Search } from 'lucide-react'
-import { ACCENTS, Badge, Button, IconChip, ProgressBar } from './ui'
+import { AlertTriangle, ArrowUpRight, CheckCircle2, CircleDot, ListChecks, Plus, Search, User } from 'lucide-react'
+import { ACCENTS, Badge, Button, IconChip, ProgressRing } from './ui'
 import { useUI } from './overlays'
 import { useStore, stats, status, type Status } from '../lib/store'
-import { cn, dueLabel, relTime } from '../lib/utils'
+import { cn, dueLabel, fmtDate, relTime } from '../lib/utils'
 import type { Project } from '../types'
 
 export function StatusBadge({ p }: { p: Project }) {
   const s = status(p)
-  if (s === 'done') return <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">Completed</Badge>
-  if (s === 'archived') return <Badge className="bg-zinc-100 text-zinc-600 ring-zinc-200">Archived</Badge>
-  if (s === 'overdue') return <Badge className="bg-red-50 text-red-700 ring-red-200">{dueLabel(p.dueDate!)}</Badge>
-  if (p.dueDate) return <Badge className="bg-white text-zinc-600 ring-zinc-200">{dueLabel(p.dueDate)}</Badge>
-  return <Badge className="bg-white text-zinc-600 ring-zinc-200">In progress</Badge>
+  if (s === 'done') return <Badge className="bg-emerald-50/90 text-emerald-700 ring-emerald-200/70">Completed</Badge>
+  if (s === 'archived') return <Badge className="bg-white/70 text-zinc-500 ring-black/[0.06]">Archived</Badge>
+  if (s === 'overdue') return <Badge className="bg-red-50/90 text-red-600 ring-red-200/70">{dueLabel(p.dueDate!)}</Badge>
+  if (p.dueDate) return <Badge className="bg-brand-50/90 text-brand-700 ring-brand-100">{dueLabel(p.dueDate)}</Badge>
+  return <Badge className="bg-white/70 text-zinc-600 ring-black/[0.06]">In progress</Badge>
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+export function PageHeader({ eyebrow, title, accent, description, actions }: { eyebrow?: string; title: string; accent?: string; description?: string; actions?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-200 pb-5">
+    <header className="animate-enter flex flex-wrap items-end justify-between gap-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-zinc-900">{title}</h1>
-        {description && <p className="mt-1 text-sm text-zinc-500">{description}</p>}
+        {eyebrow && <p className="text-[13px] font-medium text-brand-600">{eyebrow}</p>}
+        <h1 className="mt-1 text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl">
+          {title}
+          {accent && <span className="font-display font-normal italic tracking-normal text-brand-500"> {accent}</span>}
+        </h1>
+        {description && <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-zinc-500">{description}</p>}
       </div>
       {actions}
     </header>
   )
 }
 
-function ProjectRow({ p }: { p: Project }) {
+function ProjectCard({ p, i }: { p: Project; i: number }) {
   const s = stats(p)
+  const a = ACCENTS[p.accent]
   return (
-    <a href={`#/p/${p.id}`} className="group grid grid-cols-[1fr_auto] items-center gap-4 px-4 py-3.5 transition-colors hover:bg-zinc-50 md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_140px_120px_20px]">
-      <div className="flex min-w-0 items-center gap-3">
-        <IconChip accent={p.accent} icon={p.icon} />
-        <div className="min-w-0">
-          <div className="truncate text-sm font-medium text-zinc-900">{p.name}</div>
-          <div className="truncate text-xs text-zinc-500">
-            {p.workflowName}
-            {p.owner && ` · ${p.owner}`}
+    <a
+      href={`#/p/${p.id}`}
+      style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
+      className="glass animate-enter group relative flex flex-col rounded-3xl p-5 transition-all duration-300 hover:-translate-y-1 hover:bg-white/80 hover:shadow-lift"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <IconChip accent={p.accent} icon={p.icon} />
+          <div className="min-w-0">
+            <div className={cn('text-xs font-medium', a.text)}>{p.workflowName}</div>
+            <StatusBadge p={p} />
           </div>
         </div>
+        <ProgressRing pct={s.pct} size={52} stroke={5} color={a.stroke}>
+          <span className="text-[12px] font-semibold tabular-nums text-ink">{s.pct}%</span>
+        </ProgressRing>
       </div>
-      <div className="hidden items-center gap-3 md:flex">
-        <ProgressBar pct={s.pct} accent={p.accent} className="flex-1" />
-        <span className="w-16 text-right text-xs tabular-nums text-zinc-500">
-          {s.done}/{s.total}
+
+      <h3 className="mt-5 line-clamp-2 min-h-[48px] text-[17px] font-semibold leading-snug tracking-tight text-ink">{p.name}</h3>
+
+      <div className="mt-4 flex items-center gap-1">
+        {p.sections.map((sec) => {
+          const d = sec.steps.filter((x) => x.done).length
+          const t = sec.steps.length || 1
+          return (
+            <div key={sec.id} title={`${sec.title}: ${d}/${sec.steps.length}`} className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.06]">
+              <div className={cn('h-full rounded-full bg-gradient-to-r', a.bar)} style={{ width: `${(d / t) * 100}%` }} />
+            </div>
+          )
+        })}
+      </div>
+      <div className="mt-2 text-xs text-zinc-500">
+        <span className="font-medium tabular-nums text-ink">{s.done}</span> of {s.total} steps · {p.sections.length} phases
+      </div>
+
+      <div className="mt-5 flex items-center justify-between border-t border-black/[0.05] pt-3.5 text-xs text-zinc-500">
+        <span className="flex min-w-0 items-center gap-1.5 truncate">
+          {p.owner ? (
+            <>
+              <User size={12} /> {p.owner}
+            </>
+          ) : (
+            <>Started {fmtDate(p.startDate)}</>
+          )}
         </span>
-      </div>
-      <div className="hidden md:block">
-        <StatusBadge p={p} />
-      </div>
-      <div className="hidden text-xs text-zinc-500 md:block">{relTime(p.updatedAt)}</div>
-      <div className="flex items-center gap-3 md:contents">
-        <span className="text-xs tabular-nums text-zinc-500 md:hidden">{s.pct}%</span>
-        <ChevronRight size={16} className="text-zinc-300 transition-colors group-hover:text-zinc-500" />
+        <span className="flex items-center gap-1">
+          {relTime(p.updatedAt)}
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-ink text-white opacity-0 transition-all group-hover:opacity-100">
+            <ArrowUpRight size={13} />
+          </span>
+        </span>
       </div>
     </a>
   )
@@ -88,29 +120,36 @@ export function Dashboard() {
     .sort((a, b) => b.updatedAt - a.updatedAt)
 
   const tiles = [
-    { label: 'In progress', value: counts.active + counts.overdue },
-    { label: 'Overdue', value: counts.overdue, warn: counts.overdue > 0 },
-    { label: 'Completed', value: counts.done },
-    { label: 'Steps checked (7 days)', value: counts.checked },
+    { label: 'In progress', value: counts.active + counts.overdue, icon: CircleDot, tone: 'bg-brand-50 text-brand-600' },
+    { label: 'Overdue', value: counts.overdue, icon: AlertTriangle, tone: counts.overdue ? 'bg-red-50 text-red-600' : 'bg-black/[0.04] text-zinc-400' },
+    { label: 'Completed', value: counts.done, icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-600' },
+    { label: 'Steps checked this week', value: counts.checked, icon: ListChecks, tone: 'bg-ink text-white' },
   ]
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 lg:py-12">
       <PageHeader
-        title="Projects"
-        description="Each project tracks one launch against its own copy of a workflow."
+        eyebrow={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+        title="Projects,"
+        accent="on track."
+        description="Every launch runs on its own copy of a workflow, with each check timestamped."
         actions={
           <Button variant="primary" onClick={() => ui.newProject()} className="hidden lg:inline-flex">
-            <Plus size={15} /> New project
+            <Plus size={16} /> New project
           </Button>
         }
       />
 
-      <div className="mt-6 grid grid-cols-2 divide-x divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white lg:grid-cols-4 [&>*:nth-child(3)]:border-t lg:[&>*:nth-child(3)]:border-t-0 [&>*:nth-child(4)]:border-t lg:[&>*:nth-child(4)]:border-t-0">
-        {tiles.map((t) => (
-          <div key={t.label} className="border-zinc-200 px-5 py-4">
-            <div className="text-xs font-medium text-zinc-500">{t.label}</div>
-            <div className={cn('mt-1 text-2xl font-semibold tabular-nums', t.warn ? 'text-red-600' : 'text-zinc-900')}>{t.value}</div>
+      <div className="mt-9 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tiles.map((t, i) => (
+          <div key={t.label} style={{ animationDelay: `${i * 40}ms` }} className="glass animate-enter rounded-3xl p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-[13px] text-zinc-500">{t.label}</span>
+              <span className={cn('grid h-8 w-8 place-items-center rounded-full', t.tone)}>
+                <t.icon size={15} />
+              </span>
+            </div>
+            <div className="mt-3 text-4xl font-semibold tabular-nums tracking-tight text-ink">{t.value}</div>
           </div>
         ))}
       </div>
@@ -119,51 +158,41 @@ export function Dashboard() {
         <EmptyState />
       ) : (
         <>
-          <div className="mt-8 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="mt-10 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <Seg value={view} onChange={setView} options={[['open', 'Open'], ['done', 'Completed'], ['archived', 'Archived']]} />
-              <select
-                value={wf}
-                onChange={(e) => setWf(e.target.value)}
-                className="h-8 rounded-md border border-zinc-200 bg-white px-2.5 text-[13px] text-zinc-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
-              >
-                <option value="all">All workflows</option>
+              <div className="flex flex-wrap gap-1.5">
+                <Chip on={wf === 'all'} onClick={() => setWf('all')}>
+                  All
+                </Chip>
                 {state.workflows.map((w) => (
-                  <option key={w.id} value={w.id}>
+                  <Chip key={w.id} on={wf === w.id} onClick={() => setWf(w.id)}>
+                    <span className={cn('h-1.5 w-1.5 rounded-full', ACCENTS[w.accent].dot)} />
                     {w.name}
-                  </option>
+                  </Chip>
                 ))}
-              </select>
+              </div>
             </div>
-            <label className="relative block lg:w-64">
-              <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+            <label className="relative block lg:w-72">
+              <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search projects"
-                className="h-8 w-full rounded-md border border-zinc-200 bg-white pl-8 pr-3 text-[13px] text-zinc-900 shadow-sm placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
+                className="h-10 w-full rounded-full border border-white bg-white/70 pl-10 pr-4 text-sm text-ink shadow-glass backdrop-blur placeholder:text-zinc-400 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
               />
             </label>
           </div>
 
-          <div className="mt-3 overflow-hidden rounded-lg border border-zinc-200 bg-white">
-            <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_140px_120px_20px] gap-4 border-b border-zinc-200 bg-zinc-50 px-4 py-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500 md:grid">
-              <span>Project</span>
-              <span>Progress</span>
-              <span>Status</span>
-              <span>Updated</span>
-              <span />
+          {list.length ? (
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {list.map((p, i) => (
+                <ProjectCard key={p.id} p={p} i={i} />
+              ))}
             </div>
-            {list.length ? (
-              <div className="divide-y divide-zinc-100">
-                {list.map((p) => (
-                  <ProjectRow key={p.id} p={p} />
-                ))}
-              </div>
-            ) : (
-              <div className="px-6 py-14 text-center text-sm text-zinc-500">No projects match these filters.</div>
-            )}
-          </div>
+          ) : (
+            <div className="glass mt-5 rounded-3xl px-6 py-16 text-center text-sm text-zinc-500">No projects match these filters.</div>
+          )}
         </>
       )}
     </div>
@@ -174,29 +203,27 @@ function EmptyState() {
   const { state } = useStore()
   const ui = useUI()
   return (
-    <div className="mt-8">
-      <h2 className="text-sm font-semibold text-zinc-900">Start a project</h2>
-      <p className="mt-1 text-sm text-zinc-500">Choose a workflow. Its checklist is copied into the new project and every check is timestamped.</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+    <div className="glass animate-enter mt-10 rounded-[28px] p-6 sm:p-8">
+      <h2 className="text-xl font-semibold tracking-tight text-ink">Start your first project</h2>
+      <p className="mt-1.5 max-w-lg text-sm text-zinc-500">Choose a workflow. Its checklist is copied into the new project and every check is timestamped.</p>
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
         {state.workflows.map((w) => {
           const n = w.sections.reduce((a, s) => a + s.steps.length, 0)
           return (
             <button
               key={w.id}
               onClick={() => ui.newProject(w.id)}
-              className="group rounded-lg border border-zinc-200 bg-white p-4 text-left shadow-sm transition-colors hover:border-zinc-300 hover:bg-zinc-50"
+              className="group rounded-2xl border border-white bg-white/70 p-5 text-left shadow-glass transition-all duration-300 hover:-translate-y-1 hover:bg-white hover:shadow-lift"
             >
-              <div className="flex items-center gap-3">
-                <IconChip accent={w.accent} icon={w.icon} />
-                <div>
-                  <div className="text-sm font-medium text-zinc-900">{w.name}</div>
-                  <div className="text-xs text-zinc-500">
-                    {w.sections.length} phases · {n} steps
-                  </div>
-                </div>
+              <IconChip accent={w.accent} icon={w.icon} size="lg" />
+              <div className="mt-4 font-semibold text-ink">{w.name}</div>
+              <div className="mt-0.5 text-xs text-zinc-500">
+                {w.sections.length} phases · {n} steps
               </div>
-              <p className="mt-3 line-clamp-2 text-[13px] text-zinc-500">{w.description}</p>
-              <div className={cn('mt-3 text-[13px] font-medium', ACCENTS[w.accent].text)}>Create project →</div>
+              <p className="mt-3 line-clamp-2 text-[13px] leading-5 text-zinc-500">{w.description}</p>
+              <div className="mt-4 flex items-center gap-1 text-[13px] font-medium text-brand-600">
+                Create project <ArrowUpRight size={14} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </div>
             </button>
           )
         })}
@@ -205,16 +232,30 @@ function EmptyState() {
   )
 }
 
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        'flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-all',
+        on ? 'bg-ink text-white shadow-[0_6px_16px_-8px_rgba(11,11,15,0.6)]' : 'border border-white bg-white/60 text-zinc-600 backdrop-blur hover:bg-white hover:text-ink',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
 export function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
-    <div className="inline-flex rounded-md border border-zinc-200 bg-zinc-100/70 p-0.5">
+    <div className="inline-flex rounded-full border border-white bg-white/50 p-1 shadow-glass backdrop-blur">
       {options.map(([v, l]) => (
         <button
           key={v}
           onClick={() => onChange(v)}
           className={cn(
-            'h-7 rounded px-3 text-[13px] font-medium transition-colors',
-            value === v ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-800',
+            'h-7 rounded-full px-3.5 text-[13px] font-medium transition-all',
+            value === v ? 'bg-white text-ink shadow-[0_2px_8px_-2px_rgba(11,11,15,0.15)]' : 'text-zinc-500 hover:text-ink',
           )}
         >
           {l}
@@ -223,5 +264,3 @@ export function Seg<T extends string>({ value, onChange, options }: { value: T; 
     </div>
   )
 }
-
-
