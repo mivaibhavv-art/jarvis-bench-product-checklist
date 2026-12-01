@@ -24,37 +24,34 @@ export const makeSeed = (): State => ({
   workflows: [
     wf({
       name: 'Model Integration',
-      description: 'Integrate a new speech-to-speech model, from access to launch.',
+      description: 'Take a new speech-to-speech model from its official docs to live on the Play Store.',
       accent: 'violet',
       icon: 'cpu',
       sections: [
-        sec('Scoping & access', [
-          ['Define model, version & provider', 'Exact model ID / checkpoint and why we are adding it.'],
-          ['API keys stored in secrets manager', 'Never in code, notebooks or Slack.'],
-          'Check rate limits, quotas & pricing',
-          'Confirm supported languages & locales',
-          ['Document audio I/O formats', 'Sample rate, codec, channels, bit depth, streaming vs batch.'],
+        sec('Understand the model', [
+          'Read the official docs for the model',
+          ['Understand the model architecture', 'For example native speech-to-speech, real-time, or a cascaded system.'],
+          'Understand how integration will work on our app side',
         ]),
-        sec('Integration', [
-          'Implement adapter behind the common model interface',
-          ['Streaming & latency handling', 'Measure time-to-first-audio.'],
-          'Error handling, retries & timeouts',
-          'Map voices / speakers & generation parameters',
-          'Log request IDs & metadata for every call',
+        sec('Decide', [
+          'Check if the architecture is a fit for Jarvis',
+          'Decide how we will evaluate the model',
+          'Pick the model\'s default female voice',
+          'Finalize the voice',
         ]),
-        sec('Validation', [
-          'Smoke test across all target languages',
-          ['Measure latency (TTFA, RTF)', 'Record p50 / p95.'],
-          ['Audio quality sanity check', 'Clipping, silences, truncation, sample-rate mismatch.'],
-          'Run the standard eval set',
-          'Compare against the current baseline model',
+        sec('PRD', [
+          ['Write the PRD to add the model to the platform', 'Covers how the integration will work and everything the tech team needs.'],
+          'PRD shared with the tech team',
+        ]),
+        sec('Test after integration', [
+          'Tech team has integrated the model',
+          'Test the model in the app',
+          'Model performs well',
+          'Model responds properly',
         ]),
         sec('Launch', [
-          'Add model to the eval & rating pipeline config',
-          'Update model registry & docs',
-          'Cost estimate approved',
-          'Stakeholder sign-off',
-          'Monitoring & alerts set up',
+          'Tech team has published the app to the Play Store',
+          'App is live on the Play Store and ready to share',
         ]),
       ],
     }),
