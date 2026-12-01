@@ -131,19 +131,26 @@ export const makeSeed = (): State => ({
     }),
     wf({
       name: 'Leaderboard',
-      description: 'Put the new numbers on the leaderboard and the website, then announce it.',
+      description: 'Build the leaderboard entry for the new model and get it live.',
       accent: 'amber',
       icon: 'trophy',
       sections: [
         sec('Leaderboard', [
           'Add the new model to the leaderboard',
           'Update all the values on the leaderboard',
+          'Leaderboard is live',
         ]),
-        sec('Website', [
-          'Update all the numbers on the website',
-          'Publish the updated leaderboard',
-        ]),
-        sec('Social', ['Create the social media post']),
+      ],
+    }),
+    wf({
+      name: 'Release',
+      description: 'Update the website, post on social media, then the final release.',
+      accent: 'sky',
+      icon: 'rocket',
+      sections: [
+        sec('Website', ['Update all the numbers on the website']),
+        sec('Social media', ['Create the social media post']),
+        sec('Final release', ['Final release done']),
       ],
     }),
   ],
