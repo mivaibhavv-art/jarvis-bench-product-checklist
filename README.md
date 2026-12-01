@@ -2,7 +2,7 @@
 
 Checklists for the speech-to-speech team, so no step is missed when running a launch.
 
-**Live:** https://mivaibhavv-art.github.io/preflight-s2s-checklists/
+**Live:** https://mivaibhavv-art.github.io/jarvis-bench-product-checklist/
 
 ## What it does
 
@@ -14,7 +14,11 @@ Checklists for the speech-to-speech team, so no step is missed when running a la
 
 ## Database
 
-Supabase project `jarvis-bench-product-checklist`. The schema and access rules are in [`supabase/schema.sql`](supabase/schema.sql). Anyone with the site link can read and edit.
+Supabase project `jarvis-bench-product-checklist` (Mumbai).
+
+- Simultaneous edits are merged per step, so two people checking different steps of the same project never overwrite each other (`src/lib/merge.ts`, tested in `tests/merge.test.ts`).
+- Failed saves retry every 4 seconds; the sidebar shows *Offline* until they go through, and the browser warns before closing with unsaved changes.
+- Every update or delete keeps the previous version in the `history` table (not reachable from the site). A saved query in the Supabase SQL Editor shows how to restore one. The schema and access rules are in [`supabase/schema.sql`](supabase/schema.sql). Anyone with the site link can read and edit.
 
 ## Develop
 

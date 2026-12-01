@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { cloud, diff, fetchAll, remove, subscribe, upsert } from './cloud'
+import { cloud, diff, fetchAll, fetchByIds, remove, subscribe, upsert } from './cloud'
+import { merge3 } from './merge'
 import type { Activity, Project, State, Workflow } from '../types'
 import { makeSeed } from './seed'
 import { uid } from './utils'
@@ -32,17 +33,41 @@ interface Store {
   mutate: (fn: (draft: State) => void) => void
   replace: (s: State) => void
   sync: SyncStatus
+  connectError: boolean
 }
 
 const Ctx = createContext<Store>(null!)
 const MIGRATED_KEY = 'jarvis-bench:migrated'
 
+type Doc = Workflow | Project
+type Tbl = 'workflows' | 'projects'
+const TABLES: Tbl[] = ['workflows', 'projects']
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const getDoc = (s: State, t: Tbl, id: string) => (s[t] as Doc[]).find((d) => d.id === id)
+function putDoc(s: State, t: Tbl, id: string, doc: Doc | undefined): State {
+  const list = s[t] as Doc[]
+  const i = list.findIndex((d) => d.id === id)
+  let next: Doc[]
+  if (!doc) next = i < 0 ? list : list.filter((d) => d.id !== id)
+  else if (i < 0) next = [...list, doc]
+  else if (same(list[i], doc)) return s
+  else next = list.map((d) => (d.id === id ? doc : d))
+  return next === list ? s : { ...s, [t]: next }
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(load)
   const [sync, setSync] = useState<SyncStatus>(cloud ? 'loading' : 'local')
+  const [connectError, setConnectError] = useState(false)
   const ready = useRef(!cloud)
-  const synced = useRef<State>(state) // last state known to match the cloud
+  const stateRef = useRef(state)
+  const synced = useRef<State>(state) // per document: last version known to be in the cloud
   const timer = useRef<number>()
+  const pushing = useRef(false)
+  const dirty = useRef(false)
+  const failing = useRef(false)
+
+  stateRef.current = state
 
   const mutate = useCallback((fn: (d: State) => void) => {
     setState((prev) => {
@@ -51,6 +76,107 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return next
     })
   }, [])
+
+  const pending = useCallback(() => {
+    const cur = stateRef.current
+    return TABLES.some((t) => {
+      const d = diff(synced.current[t] as Doc[], cur[t] as Doc[])
+      return d.changed.length > 0 || d.removed.length > 0
+    })
+  }, [])
+
+  /** Apply a document coming from the cloud, keeping any unsaved local edits to it. */
+  const applyRemote = useCallback((t: Tbl, id: string, remote: Doc | undefined) => {
+    const base = getDoc(synced.current, t, id)
+    synced.current = putDoc(synced.current, t, id, remote)
+    setState((s) => {
+      const local = getDoc(s, t, id)
+      const localDirty = !same(base, local)
+      if (!localDirty) return putDoc(s, t, id, remote)
+      if (!local) return remote && base ? s : putDoc(s, t, id, remote) // we deleted it; they didn't change it
+      if (!remote) return s // they deleted it, we changed it: keep ours (it will be saved again)
+      return putDoc(s, t, id, merge3(base, local, remote))
+    })
+  }, [])
+
+  const flush = useCallback(async () => {
+    if (!cloud || !ready.current) return
+    if (pushing.current) {
+      dirty.current = true
+      return
+    }
+    pushing.current = true
+    dirty.current = false
+    const slow = window.setTimeout(() => setSync('error'), 5000) // network is struggling: say so
+    try {
+      const cur = stateRef.current
+      const work = TABLES.map((t) => ({ t, ...diff(synced.current[t] as Doc[], cur[t] as Doc[]) }))
+      if (work.every((w) => !w.changed.length && !w.removed.length)) {
+        setSync('synced')
+        return
+      }
+      if (!failing.current) setSync('saving')
+      for (const { t, changed, removed } of work) {
+        if (changed.length) {
+          const remote = await fetchByIds(t, changed.map((d) => d.id))
+          const out = changed.map((local) => {
+            const base = getDoc(synced.current, t, local.id)
+            const r = remote.get(local.id)
+            return r && base && !same(r, base) ? merge3(base, local, r) : local
+          })
+          await upsert(t, out)
+          for (const doc of out) {
+            const local = changed.find((d) => d.id === doc.id)!
+            synced.current = putDoc(synced.current, t, doc.id, doc)
+            if (!same(doc, local))
+              setState((s) => {
+                const now = getDoc(s, t, doc.id)
+                return putDoc(s, t, doc.id, now && !same(now, local) ? merge3(local, now, doc) : doc)
+              })
+          }
+        }
+        if (removed.length) {
+          await remove(t, removed)
+          for (const id of removed) synced.current = putDoc(synced.current, t, id, undefined)
+        }
+      }
+      failing.current = false
+      setSync(pending() ? 'saving' : 'synced')
+    } catch (e) {
+      console.error(e)
+      failing.current = true
+      setSync('error')
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => flush(), 4000) // keep retrying until it saves
+    } finally {
+      window.clearTimeout(slow)
+      pushing.current = false
+      if (!failing.current && (dirty.current || pending())) {
+        window.clearTimeout(timer.current)
+        timer.current = window.setTimeout(() => flush(), 300)
+      }
+    }
+  }, [pending])
+
+  /** Pull everything from the cloud and merge it in (after sleep, reconnect, etc). */
+  const resync = useCallback(async () => {
+    if (!cloud || !ready.current) return
+    try {
+      const remote = await fetchAll()
+      for (const t of TABLES) {
+        const rlist = remote[t] as Doc[]
+        const ids = new Set([...(synced.current[t] as Doc[]).map((d) => d.id), ...rlist.map((d) => d.id)])
+        for (const id of ids) {
+          const r = rlist.find((d) => d.id === id)
+          if (!same(getDoc(synced.current, t, id), r)) applyRemote(t, id, r)
+        }
+      }
+      flush()
+    } catch (e) {
+      console.error(e)
+      setSync('error')
+    }
+  }, [applyRemote, flush])
 
   // local cache
   useEffect(() => {
@@ -65,7 +191,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!cloud) return
     let cancelled = false
-    ;(async () => {
+    const start = async () => {
       try {
         const local = load()
         const remote = await fetchAll()
@@ -97,61 +223,64 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         synced.current = next
         ready.current = true
         setState(next)
+        setConnectError(false)
         setSync('synced')
       } catch (e) {
         console.error(e)
-        if (!cancelled) setSync('error')
+        if (!cancelled) {
+          setConnectError(true) // stay on the loading screen so nothing is edited before data arrives
+          window.setTimeout(start, 4000)
+        }
       }
-    })()
+    }
+    start()
     return () => {
       cancelled = true
     }
   }, [])
 
-  // push local changes to the cloud (debounced)
+  // save local changes (debounced)
   useEffect(() => {
     if (!cloud || !ready.current) return
+    if (!pending()) return
+    if (failing.current) return // the retry loop will pick this change up
+    setSync('saving')
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(async () => {
-      const base = synced.current
-      const target = state
-      const w = diff(base.workflows, target.workflows)
-      const p = diff(base.projects, target.projects)
-      if (!w.changed.length && !w.removed.length && !p.changed.length && !p.removed.length) return
-      setSync('saving')
-      try {
-        await Promise.all([upsert('workflows', w.changed), upsert('projects', p.changed), remove('workflows', w.removed), remove('projects', p.removed)])
-        synced.current = target
-        setSync('synced')
-      } catch (e) {
-        console.error(e)
-        setSync('error')
-      }
-    }, 350)
-  }, [state])
+    timer.current = window.setTimeout(() => flush(), 300)
+  }, [state, flush, pending])
 
   // live updates from other people
   useEffect(() => {
     if (!cloud) return
     return subscribe((table, type, doc) => {
       if (!ready.current) return
-      const apply = (s: State): State => {
-        const list = (table === 'workflows' ? s.workflows : s.projects) as { id: string }[]
-        let nextList: { id: string }[]
-        if (type === 'delete') nextList = list.filter((d) => d.id !== doc.id)
-        else {
-          const i = list.findIndex((d) => d.id === doc.id)
-          if (i >= 0 && JSON.stringify(list[i]) === JSON.stringify(doc)) return s
-          nextList = i >= 0 ? list.map((d) => (d.id === doc.id ? doc : d)) : [...list, doc]
-        }
-        return table === 'workflows' ? { ...s, workflows: nextList as Workflow[] } : { ...s, projects: nextList as Project[] }
-      }
-      synced.current = apply(synced.current)
-      setState((s) => apply(s))
+      applyRemote(table, doc.id, type === 'delete' ? undefined : (doc as Doc))
     })
-  }, [])
+  }, [applyRemote])
 
-  return <Ctx.Provider value={{ state, mutate, replace: setState, sync }}>{children}</Ctx.Provider>
+  // catch up after the laptop sleeps or the network comes back; warn before closing with unsaved changes
+  useEffect(() => {
+    if (!cloud) return
+    const onVisible = () => document.visibilityState === 'visible' && resync()
+    const onOnline = () => resync()
+    const onLeave = (e: BeforeUnloadEvent) => {
+      if (pending() || pushing.current) {
+        flush()
+        e.preventDefault()
+        e.returnValue = ''
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('beforeunload', onLeave)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('beforeunload', onLeave)
+    }
+  }, [flush, pending, resync])
+
+  return <Ctx.Provider value={{ state, mutate, replace: setState, sync, connectError }}>{children}</Ctx.Provider>
 }
 
 export const useStore = () => useContext(Ctx)

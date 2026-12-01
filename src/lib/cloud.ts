@@ -7,7 +7,10 @@ const SUPABASE_ANON_KEY = 'sb_publishable_28zZ0Pb3N6hmWD-UWbizWA_KR3r8fKv'
 
 export const cloud: SupabaseClient | null =
   SUPABASE_URL && SUPABASE_ANON_KEY
-    ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } })
+    ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: false },
+        global: { fetch: (...args: Parameters<typeof fetch>) => fetch(...args) }, // resolve fetch per request
+      })
     : null
 
 export type Table = 'workflows' | 'projects'
@@ -60,4 +63,13 @@ export function subscribe(onChange: (table: Table, type: 'upsert' | 'delete', do
   return () => {
     cloud!.removeChannel(ch)
   }
+}
+
+export async function fetchByIds(table: Table, ids: string[]): Promise<Map<string, Doc>> {
+  const out = new Map<string, Doc>()
+  if (!cloud || !ids.length) return out
+  const { data, error } = await cloud.from(table).select('id,data').in('id', ids)
+  if (error) throw error
+  for (const r of data ?? []) out.set(r.id as string, r.data as Doc)
+  return out
 }

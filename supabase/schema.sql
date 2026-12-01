@@ -44,3 +44,36 @@ begin
   exception when duplicate_object then null;
   end;
 end $$;
+
+-- ---------------------------------------------------------------
+-- Version history: every time a workflow or project is changed or
+-- deleted, the previous version is copied here first. Not readable
+-- or writable from the site; open it in the Supabase dashboard to
+-- recover anything.
+-- ---------------------------------------------------------------
+create table if not exists public.history (
+  id bigserial primary key,
+  tbl text not null,
+  doc_id text not null,
+  op text not null,
+  data jsonb not null,
+  changed_at timestamptz not null default now()
+);
+create index if not exists history_doc_idx on public.history (doc_id, changed_at desc);
+alter table public.history enable row level security;
+revoke all on public.history from anon, authenticated;
+
+create or replace function public.keep_history() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.history (tbl, doc_id, op, data) values (tg_table_name, old.id, tg_op, old.data);
+  return null;
+end $$;
+revoke all on function public.keep_history() from public, anon, authenticated;
+
+drop trigger if exists workflows_history on public.workflows;
+create trigger workflows_history after update or delete on public.workflows
+  for each row execute function public.keep_history();
+drop trigger if exists projects_history on public.projects;
+create trigger projects_history after update or delete on public.projects
+  for each row execute function public.keep_history();
