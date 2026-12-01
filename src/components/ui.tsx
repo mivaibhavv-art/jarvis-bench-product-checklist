@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react'
-import { Cpu, FlaskConical, Layers, Mic, Rocket, Star, X, type LucideIcon } from 'lucide-react'
+import { Cpu, FlaskConical, Layers, Mic, Rocket, Star, Trophy, X, type LucideIcon } from 'lucide-react'
 import type { Accent, IconKey } from '../types'
 import { cn } from '../lib/utils'
 
@@ -30,6 +30,7 @@ export const ICONS: Record<IconKey, LucideIcon> = {
   layers: Layers,
   rocket: Rocket,
   flask: FlaskConical,
+  trophy: Trophy,
 }
 
 export function IconChip({ accent, icon, size = 'md' }: { accent: Accent; icon: IconKey; size?: 'sm' | 'md' | 'lg' }) {

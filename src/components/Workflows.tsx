@@ -22,7 +22,7 @@ export function WorkflowsView() {
         eyebrow="Templates"
         title="Workflows,"
         accent="your playbooks."
-        description="Master checklists. New projects copy the current version; existing projects keep their own copy."
+        description="Each workflow is a stage. New projects copy the current version of every stage; existing projects keep their own copy."
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus size={15} /> New workflow
@@ -33,7 +33,7 @@ export function WorkflowsView() {
       <div className="mt-9 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {state.workflows.map((w) => {
           const n = w.sections.reduce((a, s) => a + s.steps.length, 0)
-          const used = state.projects.filter((p) => p.workflowId === w.id).length
+          const used = state.projects.filter((p) => p.stages.some((x) => x.workflowId === w.id)).length
           return (
             <a
               key={w.id}
@@ -117,7 +117,7 @@ export function WorkflowEditor({ id }: { id: string }) {
     })
 
   const n = w.sections.reduce((a, s) => a + s.steps.length, 0)
-  const used = state.projects.filter((p) => p.workflowId === w.id).length
+  const used = state.projects.filter((p) => p.stages.some((x) => x.workflowId === w.id)).length
 
   const duplicate = () => {
     const nid = uid()
@@ -175,8 +175,8 @@ export function WorkflowEditor({ id }: { id: string }) {
           </div>
         </div>
         <div className="relative flex shrink-0 items-center gap-2">
-          <Button variant="primary" size="sm" onClick={() => ui.newProject(w.id)}>
-            <Plus size={14} /> New project from this
+          <Button variant="primary" size="sm" onClick={() => ui.newProject()}>
+            <Plus size={14} /> New project
           </Button>
           <Menu
             trigger={() => (

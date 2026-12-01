@@ -1,5 +1,5 @@
 export type Accent = 'violet' | 'rose' | 'emerald' | 'sky' | 'amber'
-export type IconKey = 'cpu' | 'mic' | 'star' | 'layers' | 'rocket' | 'flask'
+export type IconKey = 'cpu' | 'mic' | 'star' | 'layers' | 'rocket' | 'flask' | 'trophy'
 
 export interface Step {
   id: string
@@ -56,13 +56,21 @@ export interface Activity {
   text: string
 }
 
+/** One workflow copied into a project. */
+export interface ProjectStage {
+  id: string
+  workflowId: string
+  name: string
+  accent: Accent
+  icon: IconKey
+  sections: ProjectSection[]
+}
+
 export interface Project {
   id: string
   name: string
   description: string
   owner: string
-  workflowId: string
-  workflowName: string
   accent: Accent
   icon: IconKey
   startDate?: string
@@ -71,7 +79,7 @@ export interface Project {
   updatedAt: number
   completedAt?: number
   archived: boolean
-  sections: ProjectSection[]
+  stages: ProjectStage[]
   activity: Activity[]
 }
 

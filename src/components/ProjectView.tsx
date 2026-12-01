@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Copy,
   MoreHorizontal,
+  Plus,
   Pencil,
   RotateCcw,
   StickyNote,
@@ -20,10 +21,10 @@ import { ACCENTS, Button, IconButton, IconChip, Menu, ProgressBar, ProgressRing 
 import { StepModal, useUI } from './overlays'
 import { AddInline } from './AddInline'
 import { Seg, StatusBadge } from './Dashboard'
-import { log, projectFromWorkflow, stats, syncCompletion, useStore } from '../lib/store'
+import { log, sectionsOf, stageFromWorkflow, stageStats, stats, syncCompletion, useStore } from '../lib/store'
 import { go } from '../lib/router'
 import { cn, daysUntil, durationLabel, fmtDate, fmtDateTime, relTime, uid } from '../lib/utils'
-import type { Activity, Project, ProjectSection, ProjectStep, State } from '../types'
+import type { Activity, Project, ProjectSection, ProjectStage, ProjectStep, State } from '../types'
 
 type Mut = (fn: (p: Project, s: State) => void) => void
 
@@ -56,19 +57,26 @@ export function ProjectView({ id }: { id: string }) {
     const nid = uid()
     mutate((s) => {
       const src = s.projects.find((x) => x.id === id)!
-      const np = projectFromWorkflow(
-        {
-          id: src.workflowId,
-          name: src.workflowName,
-          accent: src.accent,
-          icon: src.icon,
-          description: '',
-          createdAt: 0,
-          updatedAt: 0,
-          sections: src.sections.map((sec) => ({ ...sec, steps: sec.steps.map(({ id, title, description }) => ({ id, title, description })) })),
-        },
-        { id: nid, name: `${src.name} (copy)`, owner: src.owner, description: src.description, startDate: src.startDate, dueDate: src.dueDate },
-      )
+      const now = Date.now()
+      const np: Project = {
+        ...structuredClone(src),
+        id: nid,
+        name: `${src.name} (copy)`,
+        createdAt: now,
+        updatedAt: now,
+        completedAt: undefined,
+        archived: false,
+        stages: src.stages.map((st) => ({
+          ...st,
+          id: uid(),
+          sections: st.sections.map((sec) => ({
+            id: uid(),
+            title: sec.title,
+            steps: sec.steps.map(({ title, description }) => ({ id: uid(), title, description, done: false })),
+          })),
+        })),
+        activity: [{ id: uid(), at: now, type: 'created', text: '' }],
+      }
       np.activity[0].text = `Duplicated from “${src.name}”`
       s.projects.unshift(np)
     })
@@ -100,7 +108,7 @@ export function ProjectView({ id }: { id: string }) {
     })
     if (!ok) return
     m((pr) => {
-      pr.sections.forEach((sec) => sec.steps.forEach((x) => ((x.done = false), (x.doneAt = undefined))))
+      sectionsOf(pr).forEach((sec) => sec.steps.forEach((x) => ((x.done = false), (x.doneAt = undefined))))
       log(pr, 'unchecked', 'Checklist reset. All steps unchecked.')
       syncCompletion(pr)
     })
@@ -126,7 +134,7 @@ export function ProjectView({ id }: { id: string }) {
             <IconChip accent={p.accent} icon={p.icon} size="lg" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={cn('text-[13px] font-medium', ACCENTS[p.accent].text)}>{p.workflowName}</span>
+                <span className={cn('text-[13px] font-medium', ACCENTS[p.accent].text)}>{p.stages.length} stage{p.stages.length === 1 ? '' : 's'}</span>
                 <StatusBadge p={p} />
               </div>
               <h1 className="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">{p.name}</h1>
@@ -196,19 +204,21 @@ export function ProjectView({ id }: { id: string }) {
         </div>
 
         <div className="relative grid gap-x-6 gap-y-3 border-t border-black/[0.05] px-6 py-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
-          {p.sections.map((sec) => {
-            const d = sec.steps.filter((x) => x.done).length
-            const t = sec.steps.length
+          {p.stages.map((stg) => {
+            const ss = stageStats(stg)
             return (
-              <div key={sec.id}>
-                <div className="mb-1.5 flex justify-between gap-2 text-xs">
-                  <span className="truncate font-medium text-zinc-600">{sec.title}</span>
+              <a key={stg.id} href={`#stage-${stg.id}`} onClick={(e) => (e.preventDefault(), document.getElementById(`stage-${stg.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))}>
+                <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <IconChip accent={stg.accent} icon={stg.icon} size="sm" />
+                    <span className="truncate font-medium text-zinc-600">{stg.name}</span>
+                  </span>
                   <span className="tabular-nums text-zinc-400">
-                    {d}/{t}
+                    {ss.done}/{ss.total}
                   </span>
                 </div>
-                <ProgressBar pct={t ? (d / t) * 100 : 0} accent={p.accent} />
-              </div>
+                <ProgressBar pct={ss.pct} accent={stg.accent} />
+              </a>
             )
           })}
         </div>
@@ -233,21 +243,11 @@ export function ProjectView({ id }: { id: string }) {
       </div>
 
       {tab === 'checklist' ? (
-        <div className="mt-4 space-y-4">
-          {p.sections.map((sec, si) => (
-            <SectionCard key={sec.id} p={p} sec={sec} index={si} m={m} hideDone={hideDone} />
+        <div className="mt-4 space-y-10">
+          {p.stages.map((stg, i) => (
+            <StageBlock key={stg.id} p={p} stage={stg} index={i} m={m} hideDone={hideDone} />
           ))}
-          <AddInline
-            label="Add section"
-            placeholder="Section name"
-            className="rounded-2xl border border-dashed border-black/15 py-3 hover:bg-white/60"
-            onAdd={(title) =>
-              m((pr) => {
-                pr.sections.push({ id: uid(), title, steps: [] })
-                log(pr, 'added', `Added section “${title}”`)
-              })
-            }
-          />
+          <AddStage p={p} m={m} />
         </div>
       ) : (
         <ActivityLog items={p.activity} />
@@ -266,9 +266,128 @@ function Meta({ label, value, sub, warn }: { label: string; value: string; sub?:
   )
 }
 
+/* ---------- stage ---------- */
+
+function StageBlock({ p, stage, index, m, hideDone }: { p: Project; stage: ProjectStage; index: number; m: Mut; hideDone: boolean }) {
+  const ui = useUI()
+  const [collapsed, setCollapsed] = useState(false)
+  const ss = stageStats(stage)
+  const complete = ss.total > 0 && ss.done === ss.total
+  const a = ACCENTS[stage.accent]
+
+  const move = (dir: -1 | 1) =>
+    m((pr) => {
+      const i = pr.stages.findIndex((x) => x.id === stage.id)
+      const j = i + dir
+      if (j < 0 || j >= pr.stages.length) return
+      ;[pr.stages[i], pr.stages[j]] = [pr.stages[j], pr.stages[i]]
+    })
+
+  return (
+    <div id={`stage-${stage.id}`} className="scroll-mt-6">
+      <header className="flex items-center gap-3 px-1">
+        <button onClick={() => setCollapsed((c) => !c)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          <IconChip accent={stage.accent} icon={stage.icon} />
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">Stage {index + 1}</div>
+            <h2 className="flex items-center gap-2 truncate text-xl font-semibold tracking-tight text-ink">
+              {stage.name}
+              <ChevronDown size={16} className={cn('shrink-0 text-zinc-400 transition-transform', collapsed && '-rotate-90')} />
+            </h2>
+          </div>
+        </button>
+        <div className="hidden w-40 sm:block">
+          <ProgressBar pct={ss.pct} accent={stage.accent} />
+        </div>
+        <span className={cn('shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums', complete ? 'bg-emerald-50 text-emerald-700' : cn('bg-white/80', a.text))}>
+          {complete ? 'Complete' : `${ss.done}/${ss.total}`}
+        </span>
+        <Menu
+          trigger={() => (
+            <IconButton label="Stage actions">
+              <MoreHorizontal size={15} />
+            </IconButton>
+          )}
+          items={[
+            ...(index > 0 ? [{ label: 'Move stage up', icon: ArrowUp, onClick: () => move(-1) }] : []),
+            ...(index < p.stages.length - 1 ? [{ label: 'Move stage down', icon: ArrowDown, onClick: () => move(1) }] : []),
+            {
+              label: 'Remove stage',
+              icon: Trash2,
+              danger: true,
+              onClick: async () => {
+                const ok = await ui.confirm({
+                  title: `Remove “${stage.name}” from this project?`,
+                  body: `Its ${ss.total} steps and ${ss.done} check marks are removed from this project only. The workflow itself is not affected.`,
+                  confirm: 'Remove stage',
+                  danger: true,
+                })
+                if (ok)
+                  m((pr) => {
+                    pr.stages = pr.stages.filter((x) => x.id !== stage.id)
+                    log(pr, 'deleted', `Removed stage “${stage.name}”`)
+                    syncCompletion(pr)
+                  })
+              },
+            },
+          ]}
+        />
+      </header>
+
+      {!collapsed && (
+        <div className="mt-4 space-y-4">
+          {stage.sections.map((sec, si) => (
+            <SectionCard key={sec.id} p={p} stageId={stage.id} sec={sec} index={si} m={m} hideDone={hideDone} />
+          ))}
+          <AddInline
+            label="Add section"
+            placeholder="Section name"
+            className="rounded-2xl border border-dashed border-black/15 py-3 hover:bg-white/60"
+            onAdd={(title) =>
+              m((pr) => {
+                const st = pr.stages.find((x) => x.id === stage.id)
+                if (!st) return
+                st.sections.push({ id: uid(), title, steps: [] })
+                log(pr, 'added', `Added section “${title}” to ${st.name}`)
+              })
+            }
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function AddStage({ p, m }: { p: Project; m: Mut }) {
+  const { state } = useStore()
+  const ui = useUI()
+  const missing = state.workflows.filter((w) => !p.stages.some((s) => s.workflowId === w.id))
+  if (!missing.length) return null
+  return (
+    <Menu
+      trigger={() => (
+        <button className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-black/15 py-3 text-[13px] font-medium text-zinc-500 transition-colors hover:bg-white/60 hover:text-ink">
+          <Plus size={14} /> Add a stage
+        </button>
+      )}
+      items={missing.map((w) => ({
+        label: w.name,
+        onClick: () => {
+          m((pr) => {
+            pr.stages.push(stageFromWorkflow(w))
+            log(pr, 'added', `Added stage “${w.name}”`)
+            syncCompletion(pr)
+          })
+          ui.toast(`${w.name} added`)
+        },
+      }))}
+    />
+  )
+}
+
 /* ---------- section ---------- */
 
-function SectionCard({ p, sec, index, m, hideDone }: { p: Project; sec: ProjectSection; index: number; m: Mut; hideDone: boolean }) {
+function SectionCard({ p, stageId, sec, index, m, hideDone }: { p: Project; stageId: string; sec: ProjectSection; index: number; m: Mut; hideDone: boolean }) {
   const ui = useUI()
   const [collapsed, setCollapsed] = useState(false)
   const [renaming, setRenaming] = useState(false)
@@ -277,18 +396,23 @@ function SectionCard({ p, sec, index, m, hideDone }: { p: Project; sec: ProjectS
   const complete = sec.steps.length > 0 && d === sec.steps.length
   const visible = hideDone ? sec.steps.filter((x) => !x.done) : sec.steps
 
-  const withSec = (fn: (s: ProjectSection, pr: Project) => void) =>
+  const withStage = (fn: (st: ProjectStage, pr: Project) => void) =>
     m((pr) => {
-      const s = pr.sections.find((x) => x.id === sec.id)
+      const st = pr.stages.find((x) => x.id === stageId)
+      if (st) fn(st, pr)
+    })
+  const withSec = (fn: (s: ProjectSection, pr: Project) => void) =>
+    withStage((st, pr) => {
+      const s = st.sections.find((x) => x.id === sec.id)
       if (s) fn(s, pr)
     })
 
   const moveSection = (dir: -1 | 1) =>
-    m((pr) => {
-      const i = pr.sections.findIndex((x) => x.id === sec.id)
+    withStage((st) => {
+      const i = st.sections.findIndex((x) => x.id === sec.id)
       const j = i + dir
-      if (j < 0 || j >= pr.sections.length) return
-      ;[pr.sections[i], pr.sections[j]] = [pr.sections[j], pr.sections[i]]
+      if (j < 0 || j >= st.sections.length) return
+      ;[st.sections[i], st.sections[j]] = [st.sections[j], st.sections[i]]
     })
 
   return (
@@ -358,8 +482,8 @@ function SectionCard({ p, sec, index, m, hideDone }: { p: Project; sec: ProjectS
                   danger: true,
                 })
                 if (ok)
-                  m((pr) => {
-                    pr.sections = pr.sections.filter((x) => x.id !== sec.id)
+                  withStage((st, pr) => {
+                    st.sections = st.sections.filter((x) => x.id !== sec.id)
                     log(pr, 'deleted', `Deleted section “${sec.title}”`)
                     syncCompletion(pr)
                   })

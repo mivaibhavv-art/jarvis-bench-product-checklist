@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
 import { Check, CheckCircle2 } from 'lucide-react'
 import { Button, Field, IconChip, Input, Modal, Textarea } from './ui'
-import { useStore, projectFromWorkflow } from '../lib/store'
+import { useStore, projectFromWorkflows } from '../lib/store'
 import { go } from '../lib/router'
 import { cn, todayISO, uid } from '../lib/utils'
 import type { Project } from '../types'
@@ -16,7 +16,7 @@ interface ConfirmOpts {
 }
 
 interface UI {
-  newProject: (workflowId?: string) => void
+  newProject: () => void
   editProject: (p: Project) => void
   confirm: (o: ConfirmOpts) => Promise<boolean>
   toast: (msg: string) => void
@@ -26,7 +26,7 @@ const Ctx = createContext<UI>(null!)
 export const useUI = () => useContext(Ctx)
 
 export function UIProvider({ children }: { children: ReactNode }) {
-  const [projModal, setProjModal] = useState<{ workflowId?: string; project?: Project } | null>(null)
+  const [projModal, setProjModal] = useState<{ project?: Project } | null>(null)
   const [conf, setConf] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null)
   const [toasts, setToasts] = useState<{ id: string; msg: string }[]>([])
 
@@ -47,7 +47,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   }
 
   const ui: UI = {
-    newProject: (workflowId) => setProjModal({ workflowId }),
+    newProject: () => setProjModal({}),
     editProject: (project) => setProjModal({ project }),
     confirm,
     toast,
@@ -59,7 +59,6 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
       {projModal && (
         <ProjectModal
-          initialWorkflowId={projModal.workflowId}
           project={projModal.project}
           onClose={() => setProjModal(null)}
           toast={toast}
@@ -103,21 +102,17 @@ export function UIProvider({ children }: { children: ReactNode }) {
 /* ---------- new / edit project ---------- */
 
 function ProjectModal({
-  initialWorkflowId,
   project,
   onClose,
   toast,
 }: {
-  initialWorkflowId?: string
   project?: Project
   onClose: () => void
   toast: (m: string) => void
 }) {
   const { state, mutate } = useStore()
   const editing = !!project
-  const [workflowId, setWorkflowId] = useState(
-    project?.workflowId ?? initialWorkflowId ?? state.workflows[0]?.id ?? '',
-  )
+  const [picked, setPicked] = useState<string[]>(() => state.workflows.map((w) => w.id))
   const [name, setName] = useState(project?.name ?? '')
   const [owner, setOwner] = useState(project?.owner ?? '')
   const [description, setDescription] = useState(project?.description ?? '')
@@ -125,9 +120,9 @@ function ProjectModal({
   const [dueDate, setDueDate] = useState(project?.dueDate ?? '')
   const nameRef = useRef<HTMLInputElement>(null)
 
-  const wf = state.workflows.find((w) => w.id === workflowId)
-  const stepCount = wf?.sections.reduce((n, s) => n + s.steps.length, 0) ?? 0
-  const valid = name.trim() && (editing || wf) && (!dueDate || !startDate || dueDate >= startDate)
+  const chosen = state.workflows.filter((w) => picked.includes(w.id))
+  const stepCount = chosen.reduce((n, w) => n + w.sections.reduce((a, s) => a + s.steps.length, 0), 0)
+  const valid = name.trim() && (editing || chosen.length > 0) && (!dueDate || !startDate || dueDate >= startDate)
 
   const submit = () => {
     if (!valid) return
@@ -150,8 +145,8 @@ function ProjectModal({
     } else {
       const id = uid()
       mutate((s) => {
-        const w = s.workflows.find((x) => x.id === workflowId)
-        if (w) s.projects.unshift(projectFromWorkflow(w, { id, ...fields }))
+        const ws = s.workflows.filter((w) => picked.includes(w.id))
+        if (ws.length) s.projects.unshift(projectFromWorkflows(ws, { id, ...fields }))
       })
       toast(`“${fields.name}” created`)
       go(`/p/${id}`)
@@ -168,7 +163,7 @@ function ProjectModal({
       subtitle={
         editing
           ? 'Update the name, owner and timeline.'
-          : 'The selected workflow’s checklist will be copied into this project.'
+          : 'Each workflow is copied in as a stage, so the whole launch lives in one project.'
       }
       footer={
         <>
@@ -190,34 +185,34 @@ function ProjectModal({
       >
         {!editing && (
           <div>
-            <div className="mb-1.5 text-[13px] font-medium text-zinc-700">Workflow</div>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {state.workflows.map((w) => {
-                const on = w.id === workflowId
+            <div className="mb-1.5 flex items-baseline justify-between text-[13px]">
+              <span className="font-medium text-zinc-700">Stages</span>
+              <span className="text-xs text-zinc-400">In this order. Untick any this project doesn’t need.</span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {state.workflows.map((w, i) => {
+                const on = picked.includes(w.id)
                 const n = w.sections.reduce((a, s) => a + s.steps.length, 0)
                 return (
                   <button
                     type="button"
                     key={w.id}
-                    onClick={() => {
-                      setWorkflowId(w.id)
-                      nameRef.current?.focus()
-                    }}
+                    onClick={() => setPicked((cur) => (on ? cur.filter((x) => x !== w.id) : state.workflows.filter((x) => x.id === w.id || cur.includes(x.id)).map((x) => x.id)))}
                     className={cn(
-                      'relative flex items-center gap-2.5 rounded-2xl border py-3 pl-3 pr-7 text-left transition-all',
-                      on ? 'border-brand-400 bg-white shadow-glass ring-4 ring-brand-500/10' : 'border-white bg-white/60 hover:bg-white',
+                      'relative flex items-center gap-2.5 rounded-2xl border py-3 pl-3 pr-8 text-left transition-all',
+                      on ? 'border-brand-400 bg-white shadow-glass ring-4 ring-brand-500/10' : 'border-white bg-white/40 opacity-60 hover:bg-white hover:opacity-100',
                     )}
                   >
                     <IconChip accent={w.accent} icon={w.icon} size="sm" />
-                    <div>
-                      <div className="text-[13px] font-medium text-ink">{w.name}</div>
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px] font-medium text-ink">
+                        <span className="tabular-nums text-zinc-400">{i + 1}.</span> {w.name}
+                      </div>
                       <div className="text-xs text-zinc-500">{n} steps</div>
                     </div>
-                    {on && (
-                      <span className="absolute right-2 top-2 grid h-4 w-4 place-items-center rounded-full bg-brand-500 text-white">
-                        <Check size={10} strokeWidth={3} />
-                      </span>
-                    )}
+                    <span className={cn('absolute right-2.5 top-1/2 grid h-4 w-4 -translate-y-1/2 place-items-center rounded-full', on ? 'bg-brand-500 text-white' : 'border border-black/15 bg-white')}>
+                      {on && <Check size={10} strokeWidth={3} />}
+                    </span>
                   </button>
                 )
               })}
@@ -231,13 +226,7 @@ function ProjectModal({
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={
-              wf?.name === 'Recordings'
-                ? 'e.g. Marathi studio drive — Dec'
-                : wf?.name === 'Ratings'
-                  ? 'e.g. Hindi MOS — v3 vs baseline'
-                  : 'e.g. New S2S model integration'
-            }
+            placeholder="e.g. Qwen3 Omni"
           />
         </Field>
 

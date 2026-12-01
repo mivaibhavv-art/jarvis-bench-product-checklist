@@ -11,10 +11,11 @@ const sec = (title: string, steps: S[]): Section => ({
   ),
 })
 
+let order = 0 // keeps the default stages in this order even when created in the same millisecond
 const wf = (w: Omit<Workflow, 'id' | 'createdAt' | 'updatedAt'>): Workflow => ({
   ...w,
   id: uid(),
-  createdAt: Date.now(),
+  createdAt: Date.now() + order++,
   updatedAt: Date.now(),
 })
 
@@ -126,6 +127,23 @@ export const makeSeed = (): State => ({
           'Report written & shared',
           'Raw ratings archived',
         ]),
+      ],
+    }),
+    wf({
+      name: 'Leaderboard',
+      description: 'Put the new numbers on the leaderboard and the website, then announce it.',
+      accent: 'amber',
+      icon: 'trophy',
+      sections: [
+        sec('Leaderboard', [
+          'Add the new model to the leaderboard',
+          'Update all the values on the leaderboard',
+        ]),
+        sec('Website', [
+          'Update all the numbers on the website',
+          'Publish the updated leaderboard',
+        ]),
+        sec('Social', ['Create the social media post']),
       ],
     }),
   ],

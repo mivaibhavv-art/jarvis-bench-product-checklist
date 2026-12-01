@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowUpRight, CheckCircle2, CircleDot, ListChecks, Plus, Search, User } from 'lucide-react'
 import { ACCENTS, Badge, Button, IconChip, ProgressRing } from './ui'
 import { useUI } from './overlays'
-import { useStore, stats, status, type Status } from '../lib/store'
+import { useStore, sectionsOf, stageStats, stats, status, type Status } from '../lib/store'
 import { cn, dueLabel, fmtDate, relTime } from '../lib/utils'
 import type { Project } from '../types'
 
@@ -44,7 +44,7 @@ function ProjectCard({ p, i }: { p: Project; i: number }) {
         <div className="flex min-w-0 items-center gap-3">
           <IconChip accent={p.accent} icon={p.icon} />
           <div className="min-w-0">
-            <div className={cn('text-xs font-medium', a.text)}>{p.workflowName}</div>
+            <div className={cn('text-xs font-medium', a.text)}>{p.stages.length} stage{p.stages.length === 1 ? '' : 's'}</div>
             <StatusBadge p={p} />
           </div>
         </div>
@@ -56,18 +56,17 @@ function ProjectCard({ p, i }: { p: Project; i: number }) {
       <h3 className="mt-5 line-clamp-2 min-h-[48px] text-[17px] font-semibold leading-snug tracking-tight text-ink">{p.name}</h3>
 
       <div className="mt-4 flex items-center gap-1">
-        {p.sections.map((sec) => {
-          const d = sec.steps.filter((x) => x.done).length
-          const t = sec.steps.length || 1
+        {p.stages.map((stg) => {
+          const ss = stageStats(stg)
           return (
-            <div key={sec.id} title={`${sec.title}: ${d}/${sec.steps.length}`} className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.06]">
-              <div className={cn('h-full rounded-full bg-gradient-to-r', a.bar)} style={{ width: `${(d / t) * 100}%` }} />
+            <div key={stg.id} title={`${stg.name}: ${ss.done}/${ss.total}`} className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.06]">
+              <div className={cn('h-full rounded-full bg-gradient-to-r', ACCENTS[stg.accent].bar)} style={{ width: `${ss.pct}%` }} />
             </div>
           )
         })}
       </div>
       <div className="mt-2 text-xs text-zinc-500">
-        <span className="font-medium tabular-nums text-ink">{s.done}</span> of {s.total} steps · {p.sections.length} phases
+        <span className="font-medium tabular-nums text-ink">{s.done}</span> of {s.total} steps · {p.stages.map((x) => x.name).join(' → ')}
       </div>
 
       <div className="mt-5 flex items-center justify-between border-t border-black/[0.05] pt-3.5 text-xs text-zinc-500">
@@ -103,7 +102,7 @@ export function Dashboard() {
     for (const p of state.projects) c[status(p)]++
     const weekAgo = Date.now() - 7 * 86400000
     let checked = 0
-    for (const p of state.projects) for (const s of p.sections) for (const st of s.steps) if (st.doneAt && st.doneAt > weekAgo) checked++
+    for (const p of state.projects) for (const s of sectionsOf(p)) for (const st of s.steps) if (st.doneAt && st.doneAt > weekAgo) checked++
     return { ...c, checked }
   }, [state.projects])
 
@@ -113,8 +112,8 @@ export function Dashboard() {
       if (view === 'open' && !(s === 'active' || s === 'overdue')) return false
       if (view === 'done' && s !== 'done') return false
       if (view === 'archived' && s !== 'archived') return false
-      if (wf !== 'all' && p.workflowId !== wf) return false
-      if (q && !`${p.name} ${p.owner} ${p.workflowName}`.toLowerCase().includes(q.toLowerCase())) return false
+      if (wf !== 'all' && !p.stages.some((x) => x.workflowId === wf)) return false
+      if (q && !`${p.name} ${p.owner} ${p.stages.map((x) => x.name).join(' ')}`.toLowerCase().includes(q.toLowerCase())) return false
       return true
     })
     .sort((a, b) => b.updatedAt - a.updatedAt)
@@ -132,7 +131,7 @@ export function Dashboard() {
         eyebrow={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
         title="Projects,"
         accent="on track."
-        description="Every launch runs on its own copy of a workflow, with each check timestamped."
+        description="Each project carries the whole launch, stage by stage, with every check timestamped."
         actions={
           <Button variant="primary" onClick={() => ui.newProject()} className="hidden lg:inline-flex">
             <Plus size={16} /> New project
@@ -205,29 +204,25 @@ function EmptyState() {
   return (
     <div className="glass animate-enter mt-10 rounded-[28px] p-6 sm:p-8">
       <h2 className="text-xl font-semibold tracking-tight text-ink">Start your first project</h2>
-      <p className="mt-1.5 max-w-lg text-sm text-zinc-500">Choose a workflow. Its checklist is copied into the new project and every check is timestamped.</p>
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        {state.workflows.map((w) => {
+      <p className="mt-1.5 max-w-lg text-sm text-zinc-500">A project is one launch. It gets every workflow below as a stage, and every check is timestamped.</p>
+      <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {state.workflows.map((w, i) => {
           const n = w.sections.reduce((a, s) => a + s.steps.length, 0)
           return (
-            <button
-              key={w.id}
-              onClick={() => ui.newProject(w.id)}
-              className="group rounded-2xl border border-white bg-white/70 p-5 text-left shadow-glass transition-all duration-300 hover:-translate-y-1 hover:bg-white hover:shadow-lift"
-            >
-              <IconChip accent={w.accent} icon={w.icon} size="lg" />
+            <li key={w.id} className="rounded-2xl border border-white bg-white/70 p-5 shadow-glass">
+              <div className="flex items-center justify-between">
+                <IconChip accent={w.accent} icon={w.icon} />
+                <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">Stage {i + 1}</span>
+              </div>
               <div className="mt-4 font-semibold text-ink">{w.name}</div>
-              <div className="mt-0.5 text-xs text-zinc-500">
-                {w.sections.length} phases · {n} steps
-              </div>
-              <p className="mt-3 line-clamp-2 text-[13px] leading-5 text-zinc-500">{w.description}</p>
-              <div className="mt-4 flex items-center gap-1 text-[13px] font-medium text-brand-600">
-                Create project <ArrowUpRight size={14} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-              </div>
-            </button>
+              <div className="mt-0.5 text-xs text-zinc-500">{n} steps</div>
+            </li>
           )
         })}
-      </div>
+      </ol>
+      <Button variant="primary" className="mt-6" onClick={() => ui.newProject()}>
+        <Plus size={16} /> Create project
+      </Button>
     </div>
   )
 }

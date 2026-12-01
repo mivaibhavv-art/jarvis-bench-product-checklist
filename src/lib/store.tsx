@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { cloud, diff, fetchAll, fetchByIds, remove, subscribe, upsert } from './cloud'
+import { cloud, diff, fetchAll, fetchByIds, normalizeProject, remove, subscribe, upsert } from './cloud'
 import { merge3 } from './merge'
-import type { Activity, Project, State, Workflow } from '../types'
+import type { Activity, Project, ProjectStage, State, Workflow } from '../types'
 import { makeSeed } from './seed'
 import { uid } from './utils'
 
@@ -17,6 +17,7 @@ function load(): State {
         for (const w of s.workflows)
           if (typeof w.description === 'string' && w.description.includes('TTS'))
             w.description = 'Integrate a new speech-to-speech model, from access to launch.'
+        s.projects = s.projects.map(normalizeProject)
         return s
       }
     }
@@ -290,7 +291,7 @@ export const useStore = () => useContext(Ctx)
 export const stats = (p: Project) => {
   let total = 0
   let done = 0
-  for (const s of p.sections)
+  for (const s of sectionsOf(p))
     for (const st of s.steps) {
       total++
       if (st.done) done++
@@ -328,25 +329,42 @@ export const syncCompletion = (p: Project) => {
   }
 }
 
-export const projectFromWorkflow = (
-  w: Workflow,
+export const sectionsOf = (p: Project) => p.stages.flatMap((s) => s.sections)
+
+export const stageStats = (st: ProjectStage) => {
+  let total = 0
+  let done = 0
+  for (const s of st.sections) for (const x of s.steps) (total++, x.done && done++)
+  return { total, done, pct: total ? Math.round((done / total) * 100) : 0 }
+}
+
+export const stageFromWorkflow = (w: Workflow): ProjectStage => ({
+  id: uid(),
+  workflowId: w.id,
+  name: w.name,
+  accent: w.accent,
+  icon: w.icon,
+  sections: w.sections.map((s) => ({
+    id: uid(),
+    title: s.title,
+    steps: s.steps.map((st) => ({ id: uid(), title: st.title, description: st.description, done: false })),
+  })),
+})
+
+/** A new project with every given workflow copied in as a stage, in order. */
+export const projectFromWorkflows = (
+  ws: Workflow[],
   f: { id: string; name: string; owner: string; description: string; startDate?: string; dueDate?: string },
 ): Project => {
   const now = Date.now()
   return {
     ...f,
-    workflowId: w.id,
-    workflowName: w.name,
-    accent: w.accent,
-    icon: w.icon,
+    accent: 'violet',
+    icon: 'layers',
     createdAt: now,
     updatedAt: now,
     archived: false,
-    sections: w.sections.map((s) => ({
-      id: uid(),
-      title: s.title,
-      steps: s.steps.map((st) => ({ id: uid(), title: st.title, description: st.description, done: false })),
-    })),
-    activity: [{ id: uid(), at: now, type: 'created', text: `Project created from “${w.name}” workflow` }],
+    stages: ws.map(stageFromWorkflow),
+    activity: [{ id: uid(), at: now, type: 'created', text: `Project created with ${ws.length} stage${ws.length === 1 ? '' : 's'}: ${ws.map((w) => w.name).join(', ')}` }],
   }
 }

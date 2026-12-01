@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Project, Workflow } from '../types'
+import { normalizeProject } from './normalize'
+export { normalizeProject }
 
 // Publishable (anon) credentials. Safe to ship in the browser; table rules control access.
 const SUPABASE_URL = 'https://vzeiytdsuiibgfxjdnqk.supabase.co'
@@ -13,6 +15,8 @@ export const cloud: SupabaseClient | null =
       })
     : null
 
+const norm = (table: Table, d: Doc): Doc => (table === 'projects' ? normalizeProject(d as Project) : d)
+
 export type Table = 'workflows' | 'projects'
 type Doc = Workflow | Project
 
@@ -23,7 +27,7 @@ export async function fetchAll(): Promise<{ workflows: Workflow[]; projects: Pro
   if (p.error) throw p.error
   return {
     workflows: (w.data ?? []).map((r) => r.data as Workflow).sort((a, b) => a.createdAt - b.createdAt),
-    projects: (p.data ?? []).map((r) => r.data as Project),
+    projects: (p.data ?? []).map((r) => normalizeProject(r.data as Project)),
   }
 }
 
@@ -56,7 +60,7 @@ export function subscribe(onChange: (table: Table, type: 'upsert' | 'delete', do
   for (const table of ['workflows', 'projects'] as Table[]) {
     ch.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
       if (payload.eventType === 'DELETE') onChange(table, 'delete', { id: (payload.old as { id: string }).id })
-      else onChange(table, 'upsert', (payload.new as { data: Doc }).data)
+      else onChange(table, 'upsert', norm(table, (payload.new as { data: Doc }).data))
     })
   }
   ch.subscribe()
@@ -70,6 +74,6 @@ export async function fetchByIds(table: Table, ids: string[]): Promise<Map<strin
   if (!cloud || !ids.length) return out
   const { data, error } = await cloud.from(table).select('id,data').in('id', ids)
   if (error) throw error
-  for (const r of data ?? []) out.set(r.id as string, r.data as Doc)
+  for (const r of data ?? []) out.set(r.id as string, norm(table, r.data as Doc))
   return out
 }
