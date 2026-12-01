@@ -82,16 +82,16 @@ export function UIProvider({ children }: { children: ReactNode }) {
           </>
         }
       >
-        <p className="text-sm leading-relaxed text-zinc-400">{conf?.body}</p>
+        <p className="text-sm leading-relaxed text-zinc-600">{conf?.body}</p>
       </Modal>
 
       <div className="pointer-events-none fixed bottom-6 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="animate-rise flex items-center gap-2 rounded-full border border-white/10 bg-zinc-900/95 px-4 py-2 text-sm text-zinc-100 shadow-2xl shadow-black/50 backdrop-blur-xl"
+            className="animate-enter flex items-center gap-2 rounded-lg bg-zinc-900 px-3.5 py-2 text-[13px] text-white shadow-lg"
           >
-            <CheckCircle2 size={16} className="text-emerald-400" />
+            <CheckCircle2 size={15} className="text-emerald-400" />
             {t.msg}
           </div>
         ))}
@@ -168,7 +168,7 @@ function ProjectModal({
       subtitle={
         editing
           ? 'Update the name, owner and timeline.'
-          : 'Pick a workflow — its full checklist is copied into this project.'
+          : 'The selected workflow’s checklist will be copied into this project.'
       }
       footer={
         <>
@@ -190,7 +190,7 @@ function ProjectModal({
       >
         {!editing && (
           <div>
-            <div className="mb-2 text-[13px] font-medium text-zinc-300">Workflow</div>
+            <div className="mb-1.5 text-[13px] font-medium text-zinc-700">Workflow</div>
             <div className="grid gap-2 sm:grid-cols-3">
               {state.workflows.map((w) => {
                 const on = w.id === workflowId
@@ -204,18 +204,18 @@ function ProjectModal({
                       nameRef.current?.focus()
                     }}
                     className={cn(
-                      'relative flex flex-col items-start gap-3 rounded-2xl p-3.5 text-left ring-1 ring-inset transition',
-                      on ? 'bg-white/[0.08] ring-white/30' : 'bg-white/[0.02] ring-white/[0.07] hover:bg-white/[0.05]',
+                      'relative flex items-center gap-2.5 rounded-lg border py-3 pl-3 pr-7 text-left transition-colors',
+                      on ? 'border-zinc-900 bg-zinc-50 ring-1 ring-zinc-900' : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50',
                     )}
                   >
                     <IconChip accent={w.accent} icon={w.icon} size="sm" />
                     <div>
-                      <div className="text-sm font-medium text-zinc-100">{w.name}</div>
+                      <div className="text-[13px] font-medium text-zinc-900">{w.name}</div>
                       <div className="text-xs text-zinc-500">{n} steps</div>
                     </div>
                     {on && (
-                      <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-white text-zinc-950">
-                        <Check size={12} strokeWidth={3} />
+                      <span className="absolute right-2 top-2 grid h-4 w-4 place-items-center rounded-full bg-zinc-900 text-white">
+                        <Check size={10} strokeWidth={3} />
                       </span>
                     )}
                   </button>
@@ -236,7 +236,7 @@ function ProjectModal({
                 ? 'e.g. Marathi studio drive — Dec'
                 : wf?.name === 'Ratings'
                   ? 'e.g. Hindi MOS — v3 vs baseline'
-                  : 'e.g. Integrate new TTS model v2'
+                  : 'e.g. New S2S model integration'
             }
           />
         </Field>

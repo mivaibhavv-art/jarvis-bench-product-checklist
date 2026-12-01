@@ -24,7 +24,7 @@ export const makeSeed = (): State => ({
   workflows: [
     wf({
       name: 'Model Integration',
-      description: 'Bring a new speech-to-speech / TTS model into our stack, end to end.',
+      description: 'Integrate a new speech-to-speech model, from access to launch.',
       accent: 'violet',
       icon: 'cpu',
       sections: [

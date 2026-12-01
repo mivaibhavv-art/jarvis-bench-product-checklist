@@ -16,11 +16,9 @@ function Shell() {
     : <Dashboard />
 
   return (
-    <div className="relative flex min-h-screen">
-      <div className="bg-dots pointer-events-none fixed inset-0 opacity-60" />
-      <div className="pointer-events-none fixed -top-40 left-1/3 h-[480px] w-[720px] rounded-full bg-violet-600/[0.07] blur-[120px]" />
+    <div className="flex min-h-screen bg-white">
       <Sidebar route={route} />
-      <div className="relative min-w-0 flex-1">
+      <div className="min-w-0 flex-1">
         <MobileBar route={route} />
         <main className="pb-24">{page}</main>
       </div>

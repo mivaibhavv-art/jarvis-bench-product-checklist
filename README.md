@@ -1,11 +1,15 @@
-# Preflight — S2S launch checklists
+# S2S Product Checklist
 
-A sleek checklist app for the speech-to-speech team so no step gets missed.
+Checklists for the speech-to-speech team, so no step is missed when running a launch.
 
-- **Workflows** — editable master checklists: **Model Integration**, **Recordings**, **Ratings** (add / edit / delete / reorder phases and steps, or create new workflows).
-- **Projects** — every new launch or model gets its own project. The full workflow is copied in; tick steps off and each check is timestamped.
-- **Timeline** — every change in a project is logged with the exact time. Projects track start date, target date, days left / overdue and completion time.
-- **Backup / Restore** — data is saved in your browser (localStorage). Use *Backup* in the sidebar to download a JSON file and *Restore* to load it on another machine.
+**Live:** https://mivaibhavv-art.github.io/preflight-s2s-checklists/
+
+## What it does
+
+- **Workflows**: master checklists for **Model Integration**, **Recordings** and **Ratings**. You can add, edit, delete and reorder phases and steps, or create new workflows.
+- **Projects**: each launch or new model gets its own project with a full copy of a workflow. Every check is saved with its date and time.
+- **Activity**: every change in a project is logged with the exact time. Projects also track start date, target date, days left or overdue, and completion time.
+- **Backup / Restore**: data is stored in the browser (localStorage). Use *Backup* in the sidebar to download a JSON file and *Restore* to load it in another browser.
 
 ## Develop
 
@@ -16,4 +20,4 @@ npm run dev
 
 ## Deploy
 
-Every push to `main` builds and deploys to GitHub Pages via `.github/workflows/deploy.yml`.
+Every push to `main` builds the app and deploys it to GitHub Pages through `.github/workflows/deploy.yml`.

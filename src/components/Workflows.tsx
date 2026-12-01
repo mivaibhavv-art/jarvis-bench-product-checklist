@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Copy, Info, MoreHorizontal, Pencil, Plus, Rocket, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, Copy, Info, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { PageHeader } from './Dashboard'
 import { ACCENTS, Button, Field, ICONS, IconButton, IconChip, Input, Menu, Modal, Textarea } from './ui'
 import { StepModal, useUI } from './overlays'
 import { AddInline } from './AddInline'
@@ -16,50 +17,53 @@ export function WorkflowsView() {
   const [creating, setCreating] = useState(false)
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 lg:py-12">
-      <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Workflows<span className="text-zinc-600">.</span>
-          </h1>
-          <p className="mt-2 max-w-xl text-[15px] text-zinc-400">
-            Master checklists. Edit them anytime — new projects get the latest version, running projects keep their own copy.
-          </p>
-        </div>
-        <Button onClick={() => setCreating(true)}>
-          <Plus size={16} /> New workflow
-        </Button>
-      </header>
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
+      <PageHeader
+        title="Workflows"
+        description="Master checklists. New projects copy the current version; existing projects keep their own copy."
+        actions={
+          <Button onClick={() => setCreating(true)}>
+            <Plus size={15} /> New workflow
+          </Button>
+        }
+      />
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {state.workflows.map((w, i) => {
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {state.workflows.map((w) => {
           const n = w.sections.reduce((a, s) => a + s.steps.length, 0)
           const used = state.projects.filter((p) => p.workflowId === w.id).length
           return (
             <a
               key={w.id}
               href={`#/w/${w.id}`}
-              style={{ animationDelay: `${i * 50}ms` }}
-              className="animate-rise group relative flex flex-col overflow-hidden rounded-3xl border border-white/[0.07] bg-gradient-to-b from-white/[0.05] to-white/[0.015] p-6 transition duration-300 hover:-translate-y-0.5 hover:border-white/[0.14] hover:shadow-2xl hover:shadow-black/40"
+              className="flex flex-col rounded-lg border border-zinc-200 bg-white p-5 shadow-sm transition-colors hover:border-zinc-300 hover:bg-zinc-50/50"
             >
-              <div className={cn('pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-gradient-to-br opacity-[0.15] blur-3xl transition-opacity group-hover:opacity-30', ACCENTS[w.accent].grad)} />
-              <IconChip accent={w.accent} icon={w.icon} size="lg" />
-              <h3 className="mt-5 text-lg font-semibold tracking-tight text-white">{w.name}</h3>
-              <p className="mt-1 line-clamp-2 min-h-[40px] text-sm text-zinc-400">{w.description}</p>
-              <div className="mt-5 flex flex-wrap gap-1.5">
-                {w.sections.map((s) => (
-                  <span key={s.id} className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[11.5px] text-zinc-400 ring-1 ring-inset ring-white/[0.06]">
-                    {s.title}
-                  </span>
-                ))}
+              <div className="flex items-center gap-3">
+                <IconChip accent={w.accent} icon={w.icon} />
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-semibold text-zinc-900">{w.name}</h3>
+                  <div className="text-xs text-zinc-500">
+                    {w.sections.length} phases · {n} steps
+                  </div>
+                </div>
               </div>
-              <div className="mt-5 flex items-center justify-between border-t border-white/[0.06] pt-4 text-xs text-zinc-500">
+              <p className="mt-3 line-clamp-2 min-h-[40px] text-[13px] leading-5 text-zinc-500">{w.description}</p>
+              <ol className="mt-4 space-y-1.5 border-t border-zinc-100 pt-4">
+                {w.sections.map((s, i) => (
+                  <li key={s.id} className="flex items-center justify-between gap-2 text-[13px]">
+                    <span className="flex min-w-0 items-center gap-2 text-zinc-700">
+                      <span className="w-4 text-xs tabular-nums text-zinc-400">{i + 1}</span>
+                      <span className="truncate">{s.title}</span>
+                    </span>
+                    <span className="text-xs tabular-nums text-zinc-400">{s.steps.length}</span>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 text-xs text-zinc-500">
                 <span>
-                  {n} steps · used in {used} project{used === 1 ? '' : 's'}
+                  Used in {used} project{used === 1 ? '' : 's'}
                 </span>
-                <span className="flex items-center gap-1 text-zinc-300 opacity-0 transition group-hover:opacity-100">
-                  Edit <ArrowUpRight size={13} />
-                </span>
+                <span className="font-medium text-zinc-700">Edit →</span>
               </div>
             </a>
           )
@@ -148,47 +152,47 @@ export function WorkflowEditor({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-8 lg:py-10">
-      <a href="#/workflows" className="inline-flex items-center gap-1.5 text-sm text-zinc-500 transition hover:text-zinc-200">
-        <ArrowLeft size={15} /> Workflows
-      </a>
+      <nav className="flex items-center gap-1.5 text-[13px] text-zinc-500">
+        <a href="#/workflows" className="hover:text-zinc-900">
+          Workflows
+        </a>
+        <ChevronRight size={13} className="text-zinc-300" />
+        <span className="truncate text-zinc-900">{w.name}</span>
+      </nav>
 
-      <section className="animate-rise relative mt-5 overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] p-6 sm:p-8">
-        <div className={cn('pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-gradient-to-br opacity-20 blur-3xl', ACCENTS[w.accent].grad)} />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-4">
-            <IconChip accent={w.accent} icon={w.icon} size="lg" />
-            <div>
-              <div className="text-xs font-medium uppercase tracking-[0.08em] text-zinc-500">Workflow template</div>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white sm:text-3xl">{w.name}</h1>
-              {w.description && <p className="mt-1.5 max-w-xl text-[15px] text-zinc-400">{w.description}</p>}
-              <div className="mt-3 text-xs text-zinc-500">
-                {w.sections.length} phases · {n} steps · used in {used} project{used === 1 ? '' : 's'} · edited {relTime(w.updatedAt)}
-              </div>
+      <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <IconChip accent={w.accent} icon={w.icon} size="lg" />
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight text-zinc-900">{w.name}</h1>
+            {w.description && <p className="mt-0.5 max-w-xl text-sm text-zinc-500">{w.description}</p>}
+            <div className="mt-1.5 text-xs text-zinc-400">
+              {w.sections.length} phases · {n} steps · used in {used} project{used === 1 ? '' : 's'} · last edited {relTime(w.updatedAt)}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button variant="primary" size="sm" onClick={() => ui.newProject(w.id)}>
-              <Rocket size={14} /> Start project
-            </Button>
-            <Menu
-              trigger={() => (
-                <IconButton label="Workflow actions" className="h-8 w-8 bg-white/[0.06] ring-1 ring-inset ring-white/10">
-                  <MoreHorizontal size={16} />
-                </IconButton>
-              )}
-              items={[
-                { label: 'Edit name & color', icon: Pencil, onClick: () => setEditingMeta(true) },
-                { label: 'Duplicate workflow', icon: Copy, onClick: duplicate },
-                { label: 'Delete workflow', icon: Trash2, onClick: remove, danger: true },
-              ]}
-            />
-          </div>
         </div>
-      </section>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button variant="primary" size="sm" onClick={() => ui.newProject(w.id)}>
+            <Plus size={14} /> New project from this
+          </Button>
+          <Menu
+            trigger={() => (
+              <Button size="sm" aria-label="Workflow actions" className="w-8 px-0">
+                <MoreHorizontal size={15} />
+              </Button>
+            )}
+            items={[
+              { label: 'Edit name and color', icon: Pencil, onClick: () => setEditingMeta(true) },
+              { label: 'Duplicate workflow', icon: Copy, onClick: duplicate },
+              { label: 'Delete workflow', icon: Trash2, onClick: remove, danger: true },
+            ]}
+          />
+        </div>
+      </header>
 
-      <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-sky-500/[0.06] px-4 py-3 text-[13px] text-sky-200/80 ring-1 ring-inset ring-sky-400/15">
-        <Info size={15} className="mt-0.5 shrink-0" />
-        Changes here apply to new projects. Projects already running keep their own copy, which you can edit inside the project.
+      <div className="mt-5 flex items-start gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[13px] text-zinc-600">
+        <Info size={14} className="mt-0.5 shrink-0 text-zinc-400" />
+        Changes apply to projects created after this point. Existing projects keep their own copy, which can be edited inside the project.
       </div>
 
       <div className="mt-6 space-y-4">
@@ -197,8 +201,8 @@ export function WorkflowEditor({ id }: { id: string }) {
         ))}
         <AddInline
           label="Add phase"
-          placeholder="Phase name, e.g. Post-launch review"
-          className="rounded-2xl border border-dashed border-white/10 py-3.5"
+          placeholder="Phase name"
+          className="border border-dashed border-zinc-300"
           onAdd={(title) => m((x) => x.sections.push({ id: uid(), title, steps: [] }))}
         />
       </div>
@@ -256,11 +260,10 @@ function TemplateSection({
   const editing = sec.steps.find((s) => s.id === editStep)
 
   return (
-    <section style={{ animationDelay: `${index * 50}ms` }} className="animate-rise overflow-hidden rounded-3xl border border-white/[0.07] bg-white/[0.02]">
-      <header className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
-        <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-semibold', ACCENTS[accent].soft, ACCENTS[accent].text)}>
-          {index + 1}
-        </span>
+    <section className="rounded-lg border border-zinc-200 bg-white">
+      <header className="flex items-center gap-2.5 border-b border-zinc-100 px-4 py-2.5">
+        <span className={cn('h-2 w-2 shrink-0 rounded-sm', ACCENTS[accent].dot)} />
+        <span className="text-xs font-medium tabular-nums text-zinc-400">{String(index + 1).padStart(2, '0')}</span>
         {renaming ? (
           <input
             autoFocus
@@ -276,15 +279,15 @@ function TemplateSection({
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
               if (e.key === 'Escape') (setTitle(sec.title), setRenaming(false))
             }}
-            className="h-8 flex-1 rounded-lg bg-white/[0.06] px-2 text-[15px] font-semibold text-white ring-1 ring-violet-400/50 focus:outline-none"
+            className="h-7 flex-1 rounded border border-zinc-300 px-2 text-sm font-semibold text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
           />
         ) : (
           <button onClick={() => setRenaming(true)} className="group/t flex min-w-0 flex-1 items-center gap-2 text-left">
-            <h2 className="truncate text-[15px] font-semibold tracking-tight text-white">{sec.title}</h2>
-            <Pencil size={13} className="shrink-0 text-zinc-600 opacity-0 transition group-hover/t:opacity-100" />
+            <h2 className="truncate text-sm font-semibold text-zinc-900">{sec.title}</h2>
+            <Pencil size={12} className="shrink-0 text-zinc-400 opacity-0 transition group-hover/t:opacity-100" />
           </button>
         )}
-        <span className="text-xs tabular-nums text-zinc-500">{sec.steps.length} steps</span>
+        <span className="text-xs tabular-nums text-zinc-400">{sec.steps.length} steps</span>
         <Menu
           trigger={() => (
             <IconButton label="Phase actions">
@@ -315,13 +318,13 @@ function TemplateSection({
         />
       </header>
 
-      <div className="border-t border-white/[0.05] px-2 pb-2 pt-1 sm:px-3">
+      <div className="p-1.5">
         {sec.steps.map((st, i) => (
-          <div key={st.id} className="group flex items-start gap-3 rounded-2xl px-3 py-2.5 transition hover:bg-white/[0.03]">
-            <span className="mt-[3px] w-5 shrink-0 text-right font-mono text-[11px] text-zinc-600">{i + 1}</span>
+          <div key={st.id} className="group flex items-start gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-zinc-50">
+            <span className="mt-0.5 w-5 shrink-0 text-right text-xs tabular-nums text-zinc-400">{i + 1}.</span>
             <button className="min-w-0 flex-1 text-left" onClick={() => setEditStep(st.id)}>
-              <div className="text-[14.5px] leading-snug text-zinc-100">{st.title}</div>
-              {st.description && <div className="mt-0.5 text-[13px] text-zinc-500">{st.description}</div>}
+              <div className="text-sm leading-5 text-zinc-900">{st.title}</div>
+              {st.description && <div className="mt-0.5 text-[13px] leading-5 text-zinc-500">{st.description}</div>}
             </button>
             <div className="flex shrink-0 items-center opacity-100 transition sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
               <IconButton label="Move up" disabled={i === 0} onClick={() => moveStep(st.id, -1)} className="disabled:opacity-30">
@@ -335,7 +338,7 @@ function TemplateSection({
               </IconButton>
               <IconButton
                 label="Delete step"
-                className="hover:!text-red-300"
+                className="hover:!bg-red-50 hover:!text-red-600"
                 onClick={() => withSec((s) => (s.steps = s.steps.filter((x) => x.id !== st.id)))}
               >
                 <Trash2 size={14} />
@@ -345,7 +348,7 @@ function TemplateSection({
         ))}
         <AddInline
           label="Add step"
-          placeholder="Describe the step"
+          placeholder="Step description"
           onAdd={(t) => withSec((s) => s.steps.push({ id: uid(), title: t }))}
         />
       </div>
@@ -395,7 +398,7 @@ function WorkflowMetaModal({
       open
       onClose={onClose}
       title={initial ? 'Edit workflow' : 'New workflow'}
-      subtitle={initial ? undefined : 'Create a blank template, then add phases and steps.'}
+      subtitle={initial ? undefined : 'Create an empty workflow, then add phases and steps.'}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -418,7 +421,7 @@ function WorkflowMetaModal({
           <IconChip accent={accent} icon={icon} size="lg" />
           <div className="flex-1">
             <Field label="Name">
-              <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Data release" />
+              <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Dataset release" />
             </Field>
           </div>
         </div>
@@ -427,7 +430,7 @@ function WorkflowMetaModal({
         </Field>
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <div className="mb-2 text-[13px] font-medium text-zinc-300">Color</div>
+            <div className="mb-1.5 text-[13px] font-medium text-zinc-700">Color</div>
             <div className="flex gap-2">
               {ACCENT_KEYS.map((a) => (
                 <button
@@ -435,13 +438,13 @@ function WorkflowMetaModal({
                   key={a}
                   aria-label={a}
                   onClick={() => setAccent(a)}
-                  className={cn('h-8 w-8 rounded-full bg-gradient-to-br transition', ACCENTS[a].grad, accent === a ? 'ring-2 ring-white ring-offset-2 ring-offset-zinc-900' : 'opacity-60 hover:opacity-100')}
+                  className={cn('h-7 w-7 rounded-md transition', ACCENTS[a].solid, accent === a ? 'ring-2 ring-zinc-900 ring-offset-2' : 'opacity-70 hover:opacity-100')}
                 />
               ))}
             </div>
           </div>
           <div>
-            <div className="mb-2 text-[13px] font-medium text-zinc-300">Icon</div>
+            <div className="mb-1.5 text-[13px] font-medium text-zinc-700">Icon</div>
             <div className="flex gap-1.5">
               {ICON_KEYS.map((k) => {
                 const I = ICONS[k]
@@ -451,7 +454,7 @@ function WorkflowMetaModal({
                     key={k}
                     aria-label={k}
                     onClick={() => setIcon(k)}
-                    className={cn('grid h-8 w-8 place-items-center rounded-lg transition', icon === k ? 'bg-white text-zinc-900' : 'bg-white/[0.05] text-zinc-400 hover:text-white')}
+                    className={cn('grid h-7 w-7 place-items-center rounded-md border transition-colors', icon === k ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 bg-white text-zinc-500 hover:text-zinc-900')}
                   >
                     <I size={15} />
                   </button>

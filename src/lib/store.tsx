@@ -3,14 +3,20 @@ import type { Activity, Project, State, Workflow } from '../types'
 import { makeSeed } from './seed'
 import { uid } from './utils'
 
-const KEY = 'preflight:v1'
+const KEY = 's2s-checklist:v1'
+const LEGACY_KEY = 'preflight:v1'
 
 function load(): State {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY)
     if (raw) {
       const s = JSON.parse(raw)
-      if (s && s.version === 1 && Array.isArray(s.workflows) && Array.isArray(s.projects)) return s
+      if (s && s.version === 1 && Array.isArray(s.workflows) && Array.isArray(s.projects)) {
+        for (const w of s.workflows)
+          if (typeof w.description === 'string' && w.description.includes('TTS'))
+            w.description = 'Integrate a new speech-to-speech model, from access to launch.'
+        return s
+      }
     }
   } catch {
     /* ignore */
@@ -86,7 +92,7 @@ export const syncCompletion = (p: Project) => {
   const { total, done } = stats(p)
   if (total > 0 && done === total && !p.completedAt) {
     p.completedAt = Date.now()
-    log(p, 'completed', 'All steps checked — project complete 🎉')
+    log(p, 'completed', 'All steps checked. Project complete.')
   } else if (p.completedAt && done < total) {
     p.completedAt = undefined
     log(p, 'reopened', 'Project reopened')
